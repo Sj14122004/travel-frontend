@@ -134,7 +134,7 @@ function OTP({
 		// Check if there is text data in the clipboard
 		if (clipboardData.types.includes("text/plain")) {
 			let pastedText = clipboardData.getData("text/plain");
-			pastedText = pastedText.substring(0, length).trim();
+			pastedText = pastedText.replace(/\s+/g, "").substring(0, length);
 			let indexToEnter = 0;
 
 			while (indexToEnter <= currentIndex) {
