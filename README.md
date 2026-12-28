@@ -8,7 +8,7 @@ Built with React, TypeScript, Material UI, Redux Toolkit and Vite.
 
 ## Installation
 
-You need Node.js 20.19 or newer, and the API running.
+You need Node.js 22, and the API running.
 
 ```bash
 npm install
