@@ -1,3 +1,37 @@
 {
-	"rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+	"cleanUrls": true,
+	"rewrites": [
+		{
+			"source": "/((?!assets/|geo/|.*\\.(?:png|jpg|svg|xml|txt|webp|json|js|css)$).*)",
+			"destination": "/index.html"
+		}
+	],
+	"headers": [
+		{
+			"source": "/assets/(.*)",
+			"headers": [
+				{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+			]
+		},
+		{
+			"source": "/geo/(.*)",
+			"headers": [
+				{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+			]
+		},
+		{
+			"source": "/(.*)",
+			"headers": [
+				{
+					"key": "Content-Security-Policy",
+					"value": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com; media-src 'self' blob: https://res.cloudinary.com; font-src 'self' data:; connect-src 'self' https: wss:; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+				},
+				{ "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
+				{ "key": "X-Content-Type-Options", "value": "nosniff" },
+				{ "key": "X-Frame-Options", "value": "DENY" },
+				{ "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+				{ "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), geolocation=(), payment=()" }
+			]
+		}
+	]
 }

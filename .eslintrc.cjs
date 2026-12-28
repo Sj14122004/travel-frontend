@@ -6,10 +6,12 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
     'plugin:react-hooks/recommended',
   ],
-  ignorePatterns: ['dist', '.eslintrc.cjs'],
+  ignorePatterns: ['dist', 'dist-e2e', 'playwright-report', 'e2e', '.eslintrc.cjs'],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh'],
   rules: {
+    // Prettier lines up nested conditions this way
+    'no-mixed-spaces-and-tabs': ['error', 'smart-tabs'],
     'react-refresh/only-export-components': [
       'warn',
       { allowConstantExport: true },

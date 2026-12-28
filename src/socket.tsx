@@ -10,6 +10,7 @@ import {
 import { addNewMessageAlert } from "./redux/reducers/chatReducer";
 import { NEW_MESSAGE_ALERT } from "./constants/events";
 import { useDispatch, useSelector } from "react-redux";
+import { Outlet } from "react-router-dom";
 import { RootState } from "./redux/store";
 import { getOrSaveFromStorage } from "./lib/features";
 
@@ -17,10 +18,20 @@ type SocketContextType = Socket | undefined;
 
 const SocketContext = createContext<SocketContextType>(undefined);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useSocket = (): Socket | undefined => useContext(SocketContext);
 
-export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
-	const socket = useMemo(() => io(`${server}`, { withCredentials: true }), []);
+/** Keeps one live connection open for every page inside it. */
+const SocketProvider = () => {
+	const socket = useMemo(() => io(`${server}`, { withCredentials: true, autoConnect: false }),
+		[]);
+
+	useEffect(() => {
+		socket.connect();
+		return () => {
+			socket.disconnect();
+		};
+	}, [socket]);
 
 	const dispatch = useDispatch();
 	const { newMessagesAlert } = useSelector((state: RootState) => state.chat);
@@ -51,6 +62,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 	}, [newMessagesAlert]);
 
 	return (
-		<SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
+		<SocketContext.Provider value={socket}>
+			<Outlet />
+		</SocketContext.Provider>
 	);
 };
+
+export default SocketProvider;

@@ -12,13 +12,15 @@ const RenderAttachment = ({ file, url }: { file: string; url: string }) => {
 				<img
 					src={transformImage(url, 200)}
 					alt="Attachment"
+					loading="lazy"
+					decoding="async"
 					width={"200px"}
 					height={"150px"}
 					style={{ objectFit: "contain" }}
 				/>
 			);
 		default:
-			return <FileOpenIcon />;
+			return <FileOpenIcon titleAccess="Open file" />;
 	}
 };
 

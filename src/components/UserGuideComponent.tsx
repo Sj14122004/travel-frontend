@@ -1,13 +1,14 @@
 import { Stack, Typography } from "@mui/material";
-import img from "../assets/Screenshot 2024-08-17 151515.png";
-import img1 from "../assets/Screenshot 2024-08-17 153032.png";
-import img2 from "../assets/Screenshot 2024-08-17 154033.png";
-import img3 from "../assets/Screenshot 2024-08-17 154102.png";
+import img from "../assets/optimized/status-1200.webp";
+import img1 from "../assets/optimized/search.webp";
+import img2 from "../assets/optimized/profile.webp";
+import img3 from "../assets/optimized/chat.webp";
 
 const UserGuideComponent = () => {
 	return (
 		<Stack width={"100%"} height={"100%"} padding={"2rem"} gap={"4rem"}>
-			<Typography textAlign={"center"} variant="h4">
+			<Typography textAlign={"center"} variant="h4"
+				component="h1">
 				How to get started
 			</Typography>
 
@@ -28,8 +29,9 @@ const UserGuideComponent = () => {
 					</Typography>
 					<img
 						src={img}
-						alt="avatar"
-						style={{ height: "84%", width: "100%", objectFit: "contain" }}
+						alt="Profile page with the looking for traveller switch"
+						decoding="async"
+						style={{ aspectRatio: "1916 / 937", height: "84%", width: "100%", objectFit: "contain" }}
 					/>
 				</Stack>
 				<Stack
@@ -41,8 +43,9 @@ const UserGuideComponent = () => {
 					</Typography>
 					<img
 						src={img1}
-						alt="avatar"
-						style={{ height: "80%", width: "100%", objectFit: "contain" }}
+						alt="Search page listing travellers"
+						decoding="async"
+						style={{ aspectRatio: "1598 / 970", height: "80%", width: "100%", objectFit: "contain" }}
 					/>
 				</Stack>
 				<Stack
@@ -54,8 +57,9 @@ const UserGuideComponent = () => {
 					</Typography>
 					<img
 						src={img2}
-						alt="avatar"
-						style={{ height: "84%", width: "100%", objectFit: "contain" }}
+						alt="Traveller profile with a Send Friend Request button"
+						decoding="async"
+						style={{ aspectRatio: "1598 / 969", height: "84%", width: "100%", objectFit: "contain" }}
 					/>
 				</Stack>
 				<Stack
@@ -68,8 +72,9 @@ const UserGuideComponent = () => {
 					</Typography>
 					<img
 						src={img3}
-						alt="avatar"
-						style={{ height: "84%", width: "100%", objectFit: "contain" }}
+						alt="Chat page"
+						decoding="async"
+						style={{ aspectRatio: "1597 / 971", height: "84%", width: "100%", objectFit: "contain" }}
 					/>
 				</Stack>
 			</Stack>

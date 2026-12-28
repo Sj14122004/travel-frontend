@@ -14,8 +14,8 @@ const NotFound = () => {
 			<SEO
 				title="Page Not Found | Travel Link"
 				description="Oops! The page you're looking for doesn't exist on Travel Link. It might have been moved or deleted. Return to the homepage or explore other areas of our site to find travel partners and plan your next adventure."
-				type="Travel Partner Website"
 				name="Travel Link"
+				noIndex
 			/>
 			<Box
 				height={"100vh"}

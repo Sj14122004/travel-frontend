@@ -21,13 +21,17 @@ export const fileFormat = (url = "") => {
 	return "file";
 };
 
-export const transformImage = (url = "", width = 100) => {
-	if (url.includes("cloudinary")) {
-		const newUrl = url.replace("upload/", `upload/dpr_auto/w_${width}/`);
-		return newUrl;
-	}
-	return url;
-};
+/**
+ * Asks Cloudinary for the image at the size it is shown (doubled for sharp
+ * screens, never enlarged) and in the best format the browser accepts.
+ */
+export const transformImage = (url = "", width = 100) =>
+	url.includes("res.cloudinary.com") && !url.includes("/upload/f_auto")
+		? url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${width * 2}/`)
+		: url;
+
+export const capitalize = (value = "") =>
+	value.charAt(0).toUpperCase() + value.slice(1);
 
 export const getOrSaveFromStorage = ({
 	key,
@@ -41,12 +45,12 @@ export const getOrSaveFromStorage = ({
 	}[];
 	get: boolean;
 }) => {
-	if (get) {
-		return localStorage.getItem(key)
-			? JSON.parse(localStorage.getItem(key)!)
-			: null;
-	} else {
+	try {
+		if (get) return JSON.parse(localStorage.getItem(key) ?? "null");
 		localStorage.setItem(key, JSON.stringify(value));
+	} catch {
+		// Storage can be blocked or full, and saved data can be damaged
+		return null;
 	}
 };
 

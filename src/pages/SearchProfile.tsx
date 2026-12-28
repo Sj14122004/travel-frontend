@@ -14,6 +14,7 @@ const SearchProfile = () => {
 	return (
 		<Grid container height={"100vh"} width={"100vw"}>
 			<IconButton
+				aria-label="Open menu"
 				sx={{
 					display: { xs: "block", lg: "none" },
 					position: "absolute",
@@ -41,7 +42,7 @@ const SearchProfile = () => {
 				<Header />
 			</Grid>
 			<Grid
-				item
+				item component="main"
 				height={"100%"}
 				xs={12}
 				lg={10}

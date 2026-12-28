@@ -1,132 +1,97 @@
 import {
 	Avatar,
-	Box,
 	Button,
-	FormControl,
 	IconButton,
-	InputLabel,
-	MenuItem,
-	Select,
 	Skeleton,
 	Stack,
 	TextField,
 	Typography,
 } from "@mui/material";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import moment from "moment";
-import { FormEvent, useState } from "react";
+import { Fragment, FormEvent, useState } from "react";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import img3 from "../assets/Places-to-visit-in-south-India-for-a-thrilling-excursion-15.jpg";
-import img2 from "../assets/Screenshot 2024-08-02 061544.png";
+import img3 from "../assets/optimized/coimbatore.webp";
+import img2 from "../assets/optimized/munnar.webp";
 import {
 	useAcceptRequestMutation,
-	useGetFriendRequestsQuery,
+	useGetFriendRequestsInfiniteQuery,
 	useGetRecentActivitesQuery,
-	usePopularTravellersQuery,
+	usePopularTravellersInfiniteQuery,
 	useUpdateTravellerStatusMutation,
 } from "../redux/api/api";
 import { RootState } from "../redux/store";
-import { ErrorResponse } from "../types/apiTypes";
 import Search from "@mui/icons-material/Search";
-import { calculateAge } from "../lib/features";
+import { calculateAge, capitalize, transformImage } from "../lib/features";
 import MenuIcon from "@mui/icons-material/Menu";
 import { setIsDrawerOpen } from "../redux/reducers/miscReducer";
-import { City, Country, State } from "country-state-city";
+import { useErrorToast, useLoadMore } from "../hooks/hooks";
+import { withToast } from "../lib/request";
+import LocationFields from "./LocationFields";
+import { ErrorState } from "./StateMessage";
+
+// Show what we have at once and refresh it in the background.
+const fresh = { refetchOnMountOrArgChange: true };
 
 const ExploreComponent = () => {
-	const { data, isLoading, isError } = useGetFriendRequestsQuery();
-	const {
-		data: recentActivityData,
-		isLoading: recentActivityDataLoading,
-		isError: recentActivityDataError,
-	} = useGetRecentActivitesQuery();
-	const {
-		data: popular,
-		isLoading: popularLoading,
-		isError: popularError,
-	} = usePopularTravellersQuery();
+	const friendRequests = useGetFriendRequestsInfiniteQuery(undefined, fresh);
+	const recentActivity = useGetRecentActivitesQuery(undefined, fresh);
+	const popular = usePopularTravellersInfiniteQuery(undefined, fresh);
 	const [updateTravelStatus] = useUpdateTravellerStatusMutation();
 	const [acceptFriendRequest] = useAcceptRequestMutation();
 
 	const { user } = useSelector((state: RootState) => state.user);
 	const dispatch = useDispatch();
 
-	const [destination, setDestination] = useState(
-		user?.destination?.charAt(0).toUpperCase() +
-			(user?.destination?.slice(1) as string) || ""
-	);
-	const [country, setCountry] = useState("IN");
-	const [state, setState] = useState("DL");
-	const [date, setDate] = useState(user?.date?.split("T")[0]);
+	const [destination, setDestination] = useState(capitalize(user?.destination));
+	const [date, setDate] = useState(user?.date?.split("T")[0] ?? "");
 	const [loading, setIsLoading] = useState(false);
 	const [friend, setFriendLoading] = useState(false);
 
-	if (isError) {
-		return toast.error("Something went wrong");
-	}
-	if (recentActivityDataError) {
-		return toast.error("Something went wrong");
-	}
-	if (popularError) {
-		return toast.error("Something went wrong");
-	}
+	const requests = friendRequests.data?.pages.flatMap((page) => page.requests);
+	const travellers = popular.data?.pages.flatMap((page) => page.users);
+
+	const lastRequestRef = useLoadMore(
+		friendRequests.hasNextPage,
+		friendRequests.isFetching,
+		friendRequests.fetchNextPage
+	);
+	const lastTravellerRef = useLoadMore(
+		popular.hasNextPage,
+		popular.isFetching,
+		popular.fetchNextPage
+	);
+
+	useErrorToast(
+		friendRequests.isError || recentActivity.isError || popular.isError,
+		"Something went wrong"
+	);
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (loading) return;
+		if (!destination) return void toast.error("Please select a city");
 
 		setIsLoading(true);
-		const id = toast.loading("Updating Status");
-
-		try {
-			const res = await updateTravelStatus({
-				destination,
-				date,
-				explore: true,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-				setDestination("");
-				setDate("");
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		} finally {
-			setIsLoading(false);
+		const updated = await withToast(
+			"Updating Status",
+			updateTravelStatus({ destination, date, explore: true })
+		);
+		if (updated) {
+			setDestination("");
+			setDate("");
 		}
+		setIsLoading(false);
 	};
 
 	const addFriend = async (requestId: string) => {
+		if (friend) return;
 		setFriendLoading(true);
-		const id = toast.loading("Accepting...");
-
-		try {
-			const res = await acceptFriendRequest({
-				requestId,
-				accept: true,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		} finally {
-			setFriendLoading(false);
-		}
+		await withToast(
+			"Accepting...",
+			acceptFriendRequest({ requestId, accept: true })
+		);
+		setFriendLoading(false);
 	};
 
 	return (
@@ -138,6 +103,7 @@ const ExploreComponent = () => {
 			position={"relative"}
 		>
 			<IconButton
+				aria-label="Open menu"
 				sx={{
 					position: "absolute",
 					top: 4,
@@ -157,7 +123,7 @@ const ExploreComponent = () => {
 				padding={"2rem"}
 				gap={"1rem"}
 			>
-				<Typography variant="h5" width={"100%"}>
+				<Typography variant="h5" component="h1" width={"100%"}>
 					Popular Travellers
 				</Typography>
 
@@ -173,11 +139,13 @@ const ExploreComponent = () => {
 					}}
 					gap={"2rem"}
 				>
-					{popularLoading ? (
-						Array.from({ length: 5 }, () => (
-							<Skeleton height={"100%"} width="170px" />
+					{popular.isLoading ? (
+						Array.from({ length: 5 }, (_, index) => (
+							<Skeleton key={index} height={"100%"} width="170px" />
 						))
-					) : popular?.users.length === 0 ? (
+					) : popular.isError && !travellers ? (
+						<ErrorState onAction={popular.refetch} />
+					) : travellers?.length === 0 ? (
 						<Stack
 							height={"100%"}
 							justifyContent={"center"}
@@ -188,15 +156,23 @@ const ExploreComponent = () => {
 							<Typography fontSize={"1.5rem"}>No Popular Users</Typography>
 						</Stack>
 					) : (
-						popular?.users.map((user) => (
-							<Stack height={"100%"} gap={"1rem"}>
+						travellers?.map((user, index) => (
+							<Stack
+								key={user._id}
+								ref={index === travellers.length - 1 ? lastTravellerRef : null}
+								height={"100%"}
+								gap={"1rem"}
+							>
 								<Stack
 									sx={{
 										height: "80%",
 									}}
 								>
 									<img
-										src={user.avatar.url}
+										src={transformImage(user.avatar.url, 300)}
+										alt=""
+										loading="lazy"
+										decoding="async"
 										style={{
 											height: "100%",
 											width: "170px",
@@ -234,6 +210,7 @@ const ExploreComponent = () => {
 						<Stack direction={"row"} gap={"1rem"}>
 							<Avatar
 								src={img2}
+								alt="Munnar"
 								sx={{
 									borderRadius: 0,
 									height: "5rem",
@@ -251,6 +228,7 @@ const ExploreComponent = () => {
 						<Stack direction={"row"} gap={"1rem"}>
 							<Avatar
 								src={img3}
+								alt="Coimbatore"
 								sx={{
 									borderRadius: 0,
 									height: "5rem",
@@ -264,7 +242,7 @@ const ExploreComponent = () => {
 						</Stack>
 					</Stack>
 				</Stack>
-				{isLoading ? (
+				{friendRequests.isLoading ? (
 					<Skeleton
 						sx={{
 							height: "280px",
@@ -284,14 +262,22 @@ const ExploreComponent = () => {
 					>
 						<Typography fontWeight={550}>Friend request</Typography>
 						<Stack gap={"1rem"} sx={{ overflowY: "auto" }}>
-							{data?.requests.length === 0 ? (
+							{friendRequests.isError && !requests ? (
+								<ErrorState onAction={friendRequests.refetch} />
+							) : requests?.length === 0 ? (
 								<Typography textAlign={"center"}>No Friend Requests</Typography>
 							) : (
-								data?.requests.map((request) => (
-									<>
-										<Stack direction={"row"} gap={"1rem"} alignItems={"center"}>
+								requests?.map((request, index) => (
+									<Fragment key={request._id}>
+										<Stack
+											ref={index === requests.length - 1 ? lastRequestRef : null}
+											direction={"row"}
+											gap={"1rem"}
+											alignItems={"center"}
+										>
 											<Avatar
-												src={request.sender.avatar.url}
+												src={transformImage(request.sender.avatar.url, 50)}
+												alt=""
 												sx={{ borderRadius: 0 }}
 											/>
 											<Stack flexGrow={1}>
@@ -310,6 +296,7 @@ const ExploreComponent = () => {
 														bgcolor: "pink",
 														":hover": { bgcolor: "pink" },
 													}}
+													aria-label={`Accept friend request from ${request.sender.name}`}
 													onClick={() => addFriend(request._id)}
 													disabled={friend}
 												>
@@ -319,13 +306,13 @@ const ExploreComponent = () => {
 										</Stack>
 
 										<Typography border={"1px solid gray"} />
-									</>
+									</Fragment>
 								))
 							)}
 						</Stack>
 					</Stack>
 				)}
-				{recentActivityDataLoading ? (
+				{recentActivity.isLoading ? (
 					<Skeleton sx={{ height: "280px", width: "280px", padding: "1rem" }} />
 				) : (
 					<Stack
@@ -341,11 +328,14 @@ const ExploreComponent = () => {
 							gap={"0.4rem"}
 							sx={{ overflowY: { xs: "auto", sm: "hidden" } }}
 						>
-							{recentActivityData?.requests.length === 0 ? (
+							{recentActivity.isError && !recentActivity.data ? (
+								<ErrorState onAction={recentActivity.refetch} />
+							) : recentActivity.data?.requests.length === 0 ? (
 								<Typography textAlign={"center"}>No Recent Activity</Typography>
 							) : (
-								recentActivityData?.requests.map((request) => (
+								recentActivity.data?.requests.map((request) => (
 									<ActivityCard
+										key={request._id}
 										content={
 											request.requestType === "friend"
 												? `Friend request to ${
@@ -382,58 +372,12 @@ const ExploreComponent = () => {
 					<Typography fontWeight={550}>Start Looking For Traveller</Typography>
 					<Stack sx={{ overflowY: "auto" }}>
 						<form onSubmit={handleSubmit}>
-							<Box sx={{ marginY: "0.6rem" }}>
-								<FormControl fullWidth>
-									<InputLabel id="demo-simple-select-label">Country</InputLabel>
-									<Select
-										labelId="demo-simple-select-label"
-										id="demo-simple-select"
-										value={country}
-										label="Country"
-										onChange={(e) => setCountry(e.target.value)}
-									>
-										{Country.getAllCountries().map((country) => (
-											<MenuItem value={country.isoCode}>
-												{country.name}
-											</MenuItem>
-										))}
-									</Select>
-								</FormControl>
-							</Box>
-
-							<Box sx={{ marginY: "0.6rem" }}>
-								<FormControl fullWidth>
-									<InputLabel id="demo-simple-select">State</InputLabel>
-									<Select
-										labelId="demo-simple-select"
-										id="demo-simple-select"
-										value={state}
-										label="State"
-										onChange={(e) => setState(e.target.value)}
-									>
-										{State.getStatesOfCountry(country).map((state) => (
-											<MenuItem value={state.isoCode}>{state.name}</MenuItem>
-										))}
-									</Select>
-								</FormControl>
-							</Box>
-
-							<Box sx={{ marginTop: "0.6rem" }}>
-								<FormControl fullWidth>
-									<InputLabel id="demo-simple">City</InputLabel>
-									<Select
-										labelId="demo-simple"
-										id="demo-simple-select"
-										value={destination}
-										label="City"
-										onChange={(e) => setDestination(e.target.value)}
-									>
-										{City.getCitiesOfState(country, state)!.map((city) => (
-											<MenuItem value={city.name}>{city.name}</MenuItem>
-										))}
-									</Select>
-								</FormControl>
-							</Box>
+							<LocationFields
+								city={destination}
+								setCity={setDestination}
+								margin={{ marginY: "0.6rem" }}
+								lastMargin={{ marginTop: "0.6rem" }}
+							/>
 							<TextField
 								required={true}
 								fullWidth
@@ -477,7 +421,11 @@ const ActivityCard = ({
 	const timeAgo = moment(createdAt).fromNow();
 	return (
 		<Stack direction={"row"} gap={"1rem"} alignItems={"center"} width={"100%"}>
-			<Avatar src={avatar} sx={{ borderRadius: 0 }} />
+			<Avatar
+				src={transformImage(avatar, 50)}
+				alt=""
+				sx={{ borderRadius: 0 }}
+			/>
 			<Stack flexGrow={1}>
 				<Typography>{content}</Typography>
 				<Typography>{timeAgo}</Typography>

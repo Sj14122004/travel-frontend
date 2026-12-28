@@ -15,13 +15,13 @@ const Profile = () => {
 	return (
 		<>
 			<SEO
-				title={`${user?.name} - Travel Partner Profile | Travel Link}`}
+				title={`${user?.name} - Travel Partner Profile | Travel Link`}
 				description={`Explore the profile of ${user?.name} on Travel Link. Learn about their travel interests, past adventures, and upcoming trips. Connect with them to find potential travel partners and join in their exciting journeys. Discover more about ${user?.name} and enhance your travel experience with Travel Link.`}
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"}>
 				<IconButton
+					aria-label="Open menu"
 					sx={{
 						display: { xs: "block", lg: "none" },
 						position: "absolute",
@@ -49,7 +49,7 @@ const Profile = () => {
 					<Header />
 				</Grid>
 				<Grid
-					item
+					item component="main"
 					height={"100%"}
 					xs={12}
 					lg={10}

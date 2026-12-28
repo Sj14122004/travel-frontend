@@ -1,20 +1,14 @@
 import {
 	Avatar,
-	Box,
 	Button,
 	Dialog,
 	DialogTitle,
-	FormControl,
-	InputLabel,
-	MenuItem,
-	Select,
 	Skeleton,
 	Stack,
 	Switch,
 	TextField,
 	Typography,
 } from "@mui/material";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
@@ -24,82 +18,58 @@ import {
 } from "../redux/api/api";
 import { setTravelStatus } from "../redux/reducers/miscReducer";
 import { RootState } from "../redux/store";
-import { ErrorResponse } from "../types/apiTypes";
-import { City, Country, State } from "country-state-city";
+import { useErrorToast } from "../hooks/hooks";
+import { transformImage } from "../lib/features";
+import { withToast } from "../lib/request";
+import LocationFields from "./LocationFields";
+import { ErrorState } from "./StateMessage";
 
 const ProfileComponent = () => {
 	const [updateTravelStatus] = useUpdateTravellerStatusMutation();
 	const dispatch = useDispatch();
 	const { isTravelStatusOpen } = useSelector((state: RootState) => state.misc);
 
-	const { data, isLoading, isError } = useMyProfileQuery();
+	const { data, isLoading, isError, refetch } = useMyProfileQuery();
 
-	const [country, setCountry] = useState("IN");
-	const [state, setState] = useState("DL");
-	const [destination, setDestination] = useState(data?.user?.destination);
-	const [date, setDate] = useState(data?.user?.date);
+	const [destination, setDestination] = useState("");
+	const [date, setDate] = useState("");
 	const [loading, setIsLoading] = useState(false);
 
-	if (isError) {
-		return toast.error("Something went wrong");
-	}
+	useErrorToast(isError, "Something went wrong");
+
+	if (isError && !data) return <ErrorState onAction={refetch} />;
 
 	const handleClose = () => {
 		dispatch(setTravelStatus(false));
 	};
 
 	const handleChange = async () => {
-		if (data?.user?.isLookingForTraveller === true) {
-			const id = toast.loading("Updating Status");
-
-			try {
-				const res = await updateTravelStatus({});
-
-				if ("data" in res) {
-					toast.success(res.data!.message, { id });
-				} else {
-					const error = res.error as FetchBaseQueryError;
-					const message = error.data as ErrorResponse;
-					toast.error(message.message || "Something Went Wrong", { id });
-				}
-			} catch (error) {
-				toast.error("Something went wrong!", {
-					id,
-				});
-			}
-		} else {
+		if (loading) return;
+		if (!data?.user?.isLookingForTraveller) {
 			dispatch(setTravelStatus(true));
+			return;
 		}
+		setIsLoading(true);
+		await withToast("Updating Status", updateTravelStatus({}));
+		setIsLoading(false);
 	};
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (loading) return;
+		if (!destination) return void toast.error("Please select a city");
+
 		setIsLoading(true);
-		const id = toast.loading("Updating Status");
-
-		try {
-			const res = await updateTravelStatus({
-				destination,
-				date,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-				dispatch(setTravelStatus(false));
-				setDestination("");
-				setDate("");
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		} finally {
-			setIsLoading(false);
+		const updated = await withToast(
+			"Updating Status",
+			updateTravelStatus({ destination, date })
+		);
+		if (updated) {
+			dispatch(setTravelStatus(false));
+			setDestination("");
+			setDate("");
 		}
+		setIsLoading(false);
 	};
 
 	return isLoading ? (
@@ -114,7 +84,8 @@ const ProfileComponent = () => {
 			alignItems={"center"}
 		>
 			<Avatar
-				src={data?.user?.avatar.url}
+				src={data?.user && transformImage(data.user.avatar.url, 800)}
+				alt={data?.user?.name}
 				sx={{
 					height: { xs: "50%", md: "100%" },
 					width: { xs: "80%", md: "60%" },
@@ -154,9 +125,9 @@ const ProfileComponent = () => {
 						Looking for traveller:{" "}
 					</Typography>
 					<Switch
-						checked={data?.user?.isLookingForTraveller}
+						checked={Boolean(data?.user?.isLookingForTraveller)}
 						onChange={handleChange}
-						inputProps={{ "aria-label": "controlled" }}
+						inputProps={{ "aria-label": "Looking for traveller" }}
 						size="medium"
 					/>
 				</Stack>
@@ -166,56 +137,12 @@ const ProfileComponent = () => {
 				<Stack height={"100%"} width={"100%"} padding={"1rem"} gap={"1rem"}>
 					<DialogTitle textAlign={"center"}>Travel Data</DialogTitle>
 					<form onSubmit={handleSubmit}>
-						<Box sx={{ marginY: "0.6rem" }}>
-							<FormControl fullWidth>
-								<InputLabel id="demo-simple-select-label">Country</InputLabel>
-								<Select
-									labelId="demo-simple-select-label"
-									id="demo-simple-select"
-									value={country}
-									label="Country"
-									onChange={(e) => setCountry(e.target.value)}
-								>
-									{Country.getAllCountries().map((country) => (
-										<MenuItem value={country.isoCode}>{country.name}</MenuItem>
-									))}
-								</Select>
-							</FormControl>
-						</Box>
-
-						<Box sx={{ marginY: "0.6rem" }}>
-							<FormControl fullWidth>
-								<InputLabel id="demo-simple-select">State</InputLabel>
-								<Select
-									labelId="demo-simple-select"
-									id="demo-simple-select"
-									value={state}
-									label="State"
-									onChange={(e) => setState(e.target.value)}
-								>
-									{State.getStatesOfCountry(country).map((state) => (
-										<MenuItem value={state.isoCode}>{state.name}</MenuItem>
-									))}
-								</Select>
-							</FormControl>
-						</Box>
-
-						<Box sx={{ marginTop: "0.6rem" }}>
-							<FormControl fullWidth>
-								<InputLabel id="demo-simple">City</InputLabel>
-								<Select
-									labelId="demo-simple"
-									id="demo-simple-select"
-									value={destination}
-									label="City"
-									onChange={(e) => setDestination(e.target.value)}
-								>
-									{City.getCitiesOfState(country, state)!.map((city) => (
-										<MenuItem value={city.name}>{city.name}</MenuItem>
-									))}
-								</Select>
-							</FormControl>
-						</Box>
+						<LocationFields
+							city={destination}
+							setCity={setDestination}
+							margin={{ marginY: "0.6rem" }}
+							lastMargin={{ marginTop: "0.6rem" }}
+						/>
 
 						<TextField
 							required={true}

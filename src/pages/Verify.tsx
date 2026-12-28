@@ -5,8 +5,7 @@ import { Button, Container, Stack, Typography } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useVerifyUserMutation } from "../redux/api/api";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { ErrorResponse } from "../types/apiTypes";
+import { withToast } from "../lib/request";
 import KeyboardBackspaceIcon from "@mui/icons-material/KeyboardBackspace";
 import SEO from "../components/Seo";
 
@@ -178,6 +177,8 @@ function OTP({
 								onClick: (event) => handleClick(event, index),
 								onPaste: (event) => handlePaste(event, index),
 								value: value[index] ?? "",
+								inputMode: "numeric",
+								autoComplete: index === 0 ? "one-time-code" : "off",
 							},
 						}}
 					/>
@@ -199,27 +200,13 @@ export default function Verify() {
 	const [loading, setIsLoading] = React.useState(false);
 
 	const onSubmit = async () => {
+		if (loading) return;
+		if (!/^\d{5}$/.test(otp)) {
+			return void toast.error("Please enter the 5 digit code");
+		}
 		setIsLoading(true);
-		const id = toast.loading("Verifying");
-
-		try {
-			const res = await verify({
-				id: params.id!,
-				token: otp,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-				navigate("/login");
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
+		if (await withToast("Verifying", verify({ id: params.id!, token: otp }))) {
+			navigate("/login");
 		}
 		setIsLoading(false);
 		setOtp("");
@@ -230,20 +217,21 @@ export default function Verify() {
 			<SEO
 				title="Verify Your Account | Travel Link"
 				description="Verify your Travel Link account to start connecting with travel partners. Secure your profile and gain full access to a community of like-minded travelers. Complete the verification process and embark on new adventures with Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
+				noIndex
 			/>
 			<Container maxWidth="xs" sx={{ padding: "2rem" }}>
 				<Button
 					variant="contained"
 					color="error"
 					sx={{ alignSelf: "flex-start", mb: "1rem" }}
+					aria-label="Back to home"
 					onClick={() => navigate("/")}
 				>
 					<KeyboardBackspaceIcon />
 				</Button>
 				<Stack gap={"1rem"} alignItems={"center"}>
-					<Typography variant="h5">OTP code verification</Typography>
+					<Typography variant="h5" component="h1">OTP code verification</Typography>
 					<Typography textAlign={"center"}>
 						We have sent an otp code to your email. Enter the OTP code below to
 						verify.

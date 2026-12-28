@@ -50,7 +50,7 @@ const MessageComponent = ({
 
 					return (
 						<Box key={index}>
-							<a href={url} target="_blank" download style={{ color: "black" }}>
+							<a href={url} target="_blank" rel="noopener noreferrer" download style={{ color: "black" }}>
 								<RenderAttachment file={file} url={url} />
 							</a>
 						</Box>

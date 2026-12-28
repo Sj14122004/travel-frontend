@@ -1,6 +1,7 @@
 import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { motion } from "framer-motion";
-import React, { memo } from "react";
+import React, { forwardRef, memo } from "react";
+import { transformImage } from "../lib/features";
 import { LinkComponent } from "../styles/StyledComponents";
 
 type Props = {
@@ -14,13 +15,13 @@ type Props = {
 		count: number;
 	};
 	index: number;
-	handleDeleteChat: (
+	handleDeleteChat?: (
 		e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
 		_id: string
 	) => void;
 };
 
-const ChatItem = ({
+const ChatItem = forwardRef<HTMLAnchorElement, Props>(({
 	avatar,
 	name,
 	_id,
@@ -29,11 +30,13 @@ const ChatItem = ({
 	newMessageAlert,
 	index = 0,
 	handleDeleteChat,
-}: Props) => {
+}, ref) => {
 	return (
 		<LinkComponent
+			ref={ref}
+			aria-current={sameSender ? "page" : undefined}
 			to={`/chat/${_id}`}
-			onContextMenu={(e) => handleDeleteChat(e, _id)}
+			onContextMenu={(e) => handleDeleteChat?.(e, _id)}
 			sx={{ padding: "0" }}
 		>
 			<motion.div
@@ -51,8 +54,8 @@ const ChatItem = ({
 				}}
 			>
 				<Avatar
-					src={avatar}
-					alt={`Avatar ${index}`}
+					src={transformImage(avatar, 50)}
+					alt=""
 					sx={{
 						width: "3rem",
 						height: "3rem",
@@ -68,6 +71,8 @@ const ChatItem = ({
 
 				{isOnline && (
 					<Box
+						role="img"
+						aria-label="Online"
 						sx={{
 							width: "10px",
 							height: "10px",
@@ -83,6 +88,6 @@ const ChatItem = ({
 			</motion.div>
 		</LinkComponent>
 	);
-};
+});
 
 export default memo(ChatItem);

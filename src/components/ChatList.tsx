@@ -1,6 +1,7 @@
 import { Stack } from "@mui/material";
 import ChatItem from "./ChatItem";
 import React from "react";
+import { EmptyState } from "./StateMessage";
 import { ChatType } from "../types/types";
 
 type props = {
@@ -12,6 +13,7 @@ type props = {
 		chatId: string;
 		count: number;
 	}[];
+	lastChatRef?: React.Ref<HTMLAnchorElement>;
 	handleDeleteChat?: (
 		e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
 		_id: string
@@ -29,6 +31,7 @@ const ChatList = ({
 			count: 0,
 		},
 	],
+	lastChatRef,
 	handleDeleteChat,
 }: props) => {
 	return (
@@ -40,6 +43,7 @@ const ChatList = ({
 			sx={{ borderRight: { xs: "none", sm: "0.1px solid gray" } }}
 			paddingTop={{ xs: "2.5rem", lg: 0 }}
 		>
+			{chats.length === 0 && <EmptyState message="No Chats Yet" />}
 			{chats &&
 				chats.map((data, index) => {
 					const { _id, name, avatar, members }: ChatType = data;
@@ -54,7 +58,8 @@ const ChatList = ({
 
 					return (
 						<ChatItem
-							key={index}
+							key={_id}
+							ref={index === chats.length - 1 ? lastChatRef : undefined}
 							avatar={avatar[0]}
 							name={name}
 							_id={_id}
@@ -62,7 +67,7 @@ const ChatList = ({
 							newMessageAlert={newMessageAlert}
 							isOnline={isOnline}
 							sameSender={chatId === _id}
-							handleDeleteChat={handleDeleteChat!}
+							handleDeleteChat={handleDeleteChat}
 						/>
 					);
 				})}

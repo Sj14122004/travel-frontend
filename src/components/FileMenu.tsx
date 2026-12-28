@@ -11,6 +11,8 @@ import {
 	setFileMenu,
 	setIsUploadingLoader,
 } from "../redux/reducers/miscReducer";
+import { MAX_FILE_MB } from "../constants/constants";
+import { errorMessage } from "../lib/request";
 import { RootState } from "../redux/store";
 
 const FileMenu = ({
@@ -20,7 +22,7 @@ const FileMenu = ({
 	anchorEl: Element;
 	chatId: string;
 }) => {
-	const { isFileMenu } = useSelector((state: RootState) => state.misc);
+	const { isFileMenu, isUploadingLoader } = useSelector((state: RootState) => state.misc);
 	const dispatch = useDispatch();
 
 	const imageRef = useRef(null);
@@ -40,11 +42,18 @@ const FileMenu = ({
 	) => {
 		const files = Array.from(e.target.files!);
 
+		// Lets the same file be picked again after a failure
+		e.target.value = "";
+
 		if (files.length <= 0) return;
 
 		if (files.length > 5)
 			return toast.error(`You can only upload maximum 5 ${keys} at a time`);
 
+		if (files.some((file) => file.size > MAX_FILE_MB * 1024 * 1024))
+			return toast.error(`Each file must be smaller than ${MAX_FILE_MB} MB`);
+
+		if (isUploadingLoader) return;
 		dispatch(setIsUploadingLoader(true));
 
 		const toastId = toast.loading(`Uploading ${keys}`);
@@ -64,7 +73,9 @@ const FileMenu = ({
 			if (res.data) {
 				toast.success(`${keys} sent successfuly`, { id: toastId });
 			} else {
-				toast.error(`Failed to send ${keys}`, { id: toastId });
+				toast.error(errorMessage(res.error, `Failed to send ${keys}`), {
+					id: toastId,
+				});
 			}
 		} catch (error) {
 			toast.error("Something went wrong", { id: toastId });

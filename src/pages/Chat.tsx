@@ -7,20 +7,18 @@ import {
 	Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import ChatList from "../components/ChatList";
 import Header from "../components/Header";
 import {
-	NEW_MESSAGE_ALERT,
 	ONLINE_USERS,
 	REFETCH_CHATS,
 } from "../constants/events";
-import { useMyChatsQuery } from "../redux/api/api";
-import { addNewMessageAlert } from "../redux/reducers/chatReducer";
+import { useMyChatsInfiniteQuery } from "../redux/api/api";
 import { RootState } from "../redux/store";
 import { useSocket } from "../socket";
-import { ChatType } from "../types/types";
+import { useErrorToast, useLoadMore } from "../hooks/hooks";
+import { ErrorState } from "../components/StateMessage";
 import img from "../assets/social-media-sketch-vector-seamless-600nw-1660950727.webp";
 import { setIsDrawerOpen } from "../redux/reducers/miscReducer";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -28,7 +26,18 @@ import SEO from "../components/Seo";
 
 const Chat = () => {
 	const dispatch = useDispatch();
-	const { data, isLoading, isError, refetch } = useMyChatsQuery();
+	const {
+		data,
+		isLoading,
+		isError,
+		refetch,
+		hasNextPage,
+		isFetching,
+		fetchNextPage,
+	} = useMyChatsInfiniteQuery(undefined, { refetchOnMountOrArgChange: true });
+	const chats = data?.pages.flatMap((page) => page.chats);
+	const lastChatRef = useLoadMore(hasNextPage, isFetching, fetchNextPage);
+	useErrorToast(isError, "Failed to load chats");
 
 	const { isDrawerOpen } = useSelector((state: RootState) => state.misc);
 	const { newMessagesAlert } = useSelector((state: RootState) => state.chat);
@@ -36,15 +45,6 @@ const Chat = () => {
 	const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
 
 	const socket = useSocket();
-	socket!.emit(ONLINE_USERS);
-
-	const newMessagesAlertHandler = useCallback(
-		(data: { chatId: string }) => {
-			dispatch(addNewMessageAlert(data.chatId));
-		},
-		[dispatch]
-	);
-
 	const onlineUsersHandler = useCallback((data: string[]) => {
 		setOnlineUsers(data);
 	}, []);
@@ -54,35 +54,30 @@ const Chat = () => {
 	}, [refetch]);
 
 	useEffect(() => {
-		socket!.on(NEW_MESSAGE_ALERT, newMessagesAlertHandler);
 		socket!.on(REFETCH_CHATS, refetchChatsHandler);
 		socket!.on(ONLINE_USERS, onlineUsersHandler);
+		socket!.emit(ONLINE_USERS);
 
 		return () => {
-			socket!.off(NEW_MESSAGE_ALERT, newMessagesAlertHandler);
 			socket!.off(REFETCH_CHATS, refetchChatsHandler);
 			socket!.off(ONLINE_USERS, onlineUsersHandler);
 		};
 	}, [
 		socket,
-		newMessagesAlertHandler,
 		refetchChatsHandler,
 		onlineUsersHandler,
 	]);
 
-	if (isError) {
-		return toast.error("Failed to load chats");
-	}
 	return (
 		<>
 			<SEO
 				title="Chat with Travel Partners | Travel Link"
 				description="Chat with your travel partners on Travel Link and stay connected while planning your next adventure. Exchange messages, share trip details, and build meaningful connections with fellow travelers. Start your conversation and collaborate with like-minded adventurers on Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"} position={"relative"}>
 				<IconButton
+					aria-label="Open menu"
 					sx={{
 						display: { xs: "block", lg: "none" },
 						position: "absolute",
@@ -109,12 +104,15 @@ const Chat = () => {
 				>
 					<Header />
 				</Drawer>
-				<Grid item height={"100%"} xs={12} sm={5} lg={3} bgcolor={"whitesmoke"}>
+				<Grid item component="main" height={"100%"} xs={12} sm={5} lg={3} bgcolor={"whitesmoke"}>
 					{isLoading ? (
 						<Skeleton sx={{ height: "100vh", width: "100%" }} />
+					) : isError && !chats ? (
+						<ErrorState message="Failed to load chats" onAction={refetch} />
 					) : (
 						<ChatList
-							chats={data?.chats as ChatType[]}
+							chats={chats}
+							lastChatRef={lastChatRef}
 							newMessagesAlert={newMessagesAlert}
 							onlineUsers={onlineUsers}
 						/>

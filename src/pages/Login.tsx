@@ -1,41 +1,36 @@
 import { useFileHandler, useInputValidation, useStrongPassword } from "6pp";
 import CameraAltIcon from "@mui/icons-material/CameraAlt";
-import KeyboardBackspaceIcon from "@mui/icons-material/KeyboardBackspace";
 import {
 	Avatar,
-	Box,
 	Button,
-	Container,
 	FormControl,
 	FormControlLabel,
 	FormLabel,
 	IconButton,
-	InputLabel,
-	MenuItem,
 	Paper,
 	Radio,
 	RadioGroup,
-	Select,
 	Stack,
 	TextField,
 	Typography,
 } from "@mui/material";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { City, Country, State } from "country-state-city";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import img from "../assets/images.jpeg";
-import SEO from "../components/Seo.tsx";
+import AuthLayout from "../components/AuthLayout";
+import LocationFields from "../components/LocationFields";
+import SEO from "../components/Seo";
+import seo from "../constants/seo.json";
 import {
 	useLoginUserMutation,
 	useRegisterUserMutation,
 } from "../redux/api/api.ts";
 import { setUser } from "../redux/reducers/userReducer.ts";
 import { VisuallyHiddenInput } from "../styles/StyledComponents.tsx";
-import { ErrorResponse } from "../types/apiTypes.ts";
-import { Turnstile } from "@marsidev/react-turnstile";
+import { MAX_FILE_MB } from "../constants/constants.ts";
+import { withToast } from "../lib/request.ts";
+import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile";
 
 const Login = () => {
 	const [isLogin, setIsLogin] = useState(false);
@@ -58,38 +53,29 @@ const Login = () => {
 	const [alcohol, setAlcohol] = useState(false);
 	const [city, setCity] = useState("");
 	const [bio, setBio] = useState("");
-	const [country, setCountry] = useState("IN");
-	const [state, setState] = useState("DL");
 	const [cloudflareToken, setCloudFlareToken] = useState("");
+	const turnstile = useRef<TurnstileInstance>(null);
+	const [loginFailed, setLoginFailed] = useState(false);
 
 	const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (isLoading) return;
 		setIsLoading(true);
-		const id = toast.loading("Signing In");
 
-		try {
-			const res = await login({
-				email: email.value,
-				password: password.value,
-				cloudflareToken,
-			});
+		const res = await withToast(
+			"Signing In",
+			login({ email: email.value, password: password.value, cloudflareToken })
+		);
 
-			if ("data" in res) {
-				dispatch(setUser(res.data!.user));
-				toast.success(res.data!.message, { id });
-				navigate("/explore");
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-				dispatch(setUser(null));
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-			dispatch(setUser(null));
+		if (res) {
+			dispatch(setUser(res.user));
+			navigate("/explore");
+			return;
 		}
+		// A captcha answer works once, so get a new one for the next try
+		setCloudFlareToken("");
+		turnstile.current?.reset();
+		setLoginFailed(true);
 		setIsLoading(false);
 		email.clear();
 		password.clear();
@@ -97,6 +83,19 @@ const Login = () => {
 
 	const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (isLoading) return;
+
+		const problem = !avatar.file
+			? "Please upload a photo"
+			: avatar.file.size > MAX_FILE_MB * 1024 * 1024
+			? `Each file must be smaller than ${MAX_FILE_MB} MB`
+			: password.value.length < 8
+			? "Password must be at least 8 characters"
+			: !city
+			? "Please select a city"
+			: "";
+		if (problem) return void toast.error(problem);
+
 		setIsLoading(true);
 		const myForm = new FormData();
 		myForm.set("name", name.value);
@@ -110,66 +109,19 @@ const Login = () => {
 		myForm.set("city", city);
 		myForm.set("bio", bio);
 
-		const id = toast.loading("Registering");
-
-		try {
-			const res = await register({ formData: myForm });
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-				navigate(`/verify/${res.data?.user?._id}`);
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "User already exists", { id });
-			}
-		} catch (error) {
-			toast.error("Sign In Fail", {
-				id,
-			});
-		}
+		const res = await withToast(
+			"Registering",
+			register({ formData: myForm }),
+			"User already exists"
+		);
+		if (res) navigate(`/verify/${res.user?._id}`);
 		setIsLoading(false);
 	};
 
 	return (
 		<>
-			<SEO
-				title="Login to Connect with Travel Partners | Travel Link"
-				description="Login to Travel Link and start connecting with fellow travelers. Access your profile, find travel partners, and join a community of like-minded adventurers. Plan trips, share experiences, and make your travel dreams a reality with Travel Link."
-				type="Travel Partner Website"
-				name="Travel Link"
-			/>
-			<Stack
-				height={"100vh"}
-				justifyContent={"center"}
-				width={"100vw"}
-				alignItems={"flex-end"}
-				sx={{
-					backgroundImage: `url(${img})`,
-					backgroundSize: "cover",
-					backgroundRepeat: "no-repeat",
-					overflow: "hidden",
-				}}
-			>
-				<Container
-					component={"main"}
-					maxWidth="xs"
-					sx={{
-						height: { xs: "90vh", sm: "85vh", md: "80vh" },
-						display: "flex",
-						flexDirection: "column",
-						justifyContent: "center",
-						alignItems: "center",
-						gap: "1rem",
-					}}
-				>
-					<Button
-						variant="contained"
-						sx={{ alignSelf: "flex-start" }}
-						onClick={() => navigate("/")}
-					>
-						<KeyboardBackspaceIcon />
-					</Button>
+			<SEO {...seo["/login"]} name="Travel Link" />
+			<AuthLayout backTo="/">
 					{isLogin ? (
 						<Paper
 							elevation={3}
@@ -180,9 +132,10 @@ const Login = () => {
 								alignItems: "center",
 							}}
 						>
-							<Typography variant="h5">Login</Typography>
+							<Typography variant="h5" component="h1">Login</Typography>
 
 							<form
+								key="login"
 								style={{ width: "100%", marginTop: "1rem" }}
 								onSubmit={handleLogin}
 							>
@@ -190,6 +143,7 @@ const Login = () => {
 									required={true}
 									fullWidth
 									type="email"
+									autoComplete="email"
 									label="Email"
 									margin="normal"
 									variant="outlined"
@@ -202,6 +156,7 @@ const Login = () => {
 									fullWidth
 									label="Password"
 									type="password"
+									autoComplete="current-password"
 									margin="normal"
 									variant="outlined"
 									value={password.value}
@@ -209,8 +164,10 @@ const Login = () => {
 								/>
 
 								<Turnstile
+									ref={turnstile}
 									siteKey={import.meta.env.VITE_SITE_KEY}
 									onSuccess={(e) => setCloudFlareToken(e)}
+									onExpire={() => setCloudFlareToken("")}
 								/>
 
 								<Button
@@ -240,6 +197,18 @@ const Login = () => {
 								>
 									Sign Up Instead
 								</Button>
+
+								{loginFailed && (
+									<Button
+										variant="text"
+										fullWidth
+										onClick={() => navigate("/forgot-password")}
+										disabled={isLoading}
+										sx={{ color: "tomato" }}
+									>
+										Forgot Password?
+									</Button>
+								)}
 							</form>
 						</Paper>
 					) : (
@@ -254,9 +223,10 @@ const Login = () => {
 								width: "100%",
 							}}
 						>
-							<Typography variant="h5">Sign Up</Typography>
+							<Typography variant="h5" component="h1">Sign Up</Typography>
 
 							<form
+								key="signup"
 								style={{
 									height: "100%",
 									width: "100%",
@@ -276,6 +246,7 @@ const Login = () => {
 												objectFit: "contain",
 											}}
 											src={avatar.preview!}
+											alt=""
 										/>
 										<IconButton
 											sx={{
@@ -284,16 +255,22 @@ const Login = () => {
 												right: "0",
 												color: "white",
 												bgcolor: "rgba(0,0,0,0.5)",
+												":has(:focus-visible)": { outline: "2px solid" },
 												":hover": {
 													bgColor: "rgba(0,0,0,0.7)",
 												},
 											}}
 											component="label"
+											// The file input inside takes the focus, so the label must not
+											role={undefined}
+											tabIndex={-1}
 										>
 											<>
 												<CameraAltIcon />
 												<VisuallyHiddenInput
 													type="file"
+													accept="image/*"
+													aria-label="Upload a photo"
 													onChange={avatar.changeHandler}
 												/>
 											</>
@@ -316,6 +293,8 @@ const Login = () => {
 										required={true}
 										fullWidth
 										label="Name"
+										inputProps={{ maxLength: 50 }}
+										autoComplete="name"
 										margin="dense"
 										variant="outlined"
 										value={name.value}
@@ -326,6 +305,7 @@ const Login = () => {
 										required={true}
 										fullWidth
 										label="Bio"
+										inputProps={{ maxLength: 500 }}
 										margin="dense"
 										variant="outlined"
 										value={bio}
@@ -337,6 +317,7 @@ const Login = () => {
 										fullWidth
 										label="Email"
 										type="email"
+									autoComplete="email"
 										margin="dense"
 										variant="outlined"
 										value={email.value}
@@ -354,6 +335,7 @@ const Login = () => {
 										fullWidth
 										label="Password"
 										type="password"
+										autoComplete="new-password"
 										margin="dense"
 										variant="outlined"
 										value={password.value}
@@ -380,62 +362,12 @@ const Login = () => {
 										}}
 									/>
 
-									<Box sx={{ marginY: "0.2rem" }}>
-										<FormControl fullWidth>
-											<InputLabel id="demo-simple-select-label">
-												Country
-											</InputLabel>
-											<Select
-												labelId="demo-simple-select-label"
-												id="demo-simple-select"
-												value={country}
-												label="Country"
-												onChange={(e) => setCountry(e.target.value)}
-											>
-												{Country.getAllCountries().map((country) => (
-													<MenuItem value={country.isoCode}>
-														{country.name}
-													</MenuItem>
-												))}
-											</Select>
-										</FormControl>
-									</Box>
-
-									<Box sx={{ marginY: "0.2rem" }}>
-										<FormControl fullWidth>
-											<InputLabel id="demo-simple-select">State</InputLabel>
-											<Select
-												labelId="demo-simple-select"
-												id="demo-simple-select"
-												value={state}
-												label="State"
-												onChange={(e) => setState(e.target.value)}
-											>
-												{State.getStatesOfCountry(country).map((state) => (
-													<MenuItem value={state.isoCode}>
-														{state.name}
-													</MenuItem>
-												))}
-											</Select>
-										</FormControl>
-									</Box>
-
-									<Box sx={{ marginY: "0.2rem" }}>
-										<FormControl fullWidth>
-											<InputLabel id="demo-simple">City</InputLabel>
-											<Select
-												labelId="demo-simple"
-												id="demo-simple-select"
-												value={city}
-												label="City"
-												onChange={(e) => setCity(e.target.value)}
-											>
-												{City.getCitiesOfState(country, state)!.map((city) => (
-													<MenuItem value={city.name}>{city.name}</MenuItem>
-												))}
-											</Select>
-										</FormControl>
-									</Box>
+									<LocationFields
+										city={city}
+										setCity={setCity}
+										margin={{ marginY: "0.2rem" }}
+										lastMargin={{ marginY: "0.2rem" }}
+									/>
 
 									<FormControl
 										sx={{
@@ -444,13 +376,13 @@ const Login = () => {
 											gap: "1.2rem",
 										}}
 									>
-										<FormLabel id="demo-radio-buttons-group-label">
+										<FormLabel id="gender-label">
 											Gender
 										</FormLabel>
 										<RadioGroup
-											aria-labelledby="demo-radio-buttons-group-label"
+											aria-labelledby="gender-label"
 											defaultValue="female"
-											name="radio-buttons-group"
+											name="gender"
 											sx={{ flexDirection: "row" }}
 											value={sex}
 											onChange={(e) => setSex(e.target.value)}
@@ -475,13 +407,13 @@ const Login = () => {
 											gap: "0.7rem",
 										}}
 									>
-										<FormLabel id="demo-radio-buttons-group-label">
+										<FormLabel id="smoking-label">
 											Smoking
 										</FormLabel>
 										<RadioGroup
-											aria-labelledby="demo-radio-buttons-group-label"
+											aria-labelledby="smoking-label"
 											defaultValue="false"
-											name="radio-buttons-group"
+											name="smoking"
 											sx={{ flexDirection: "row", gap: "1rem" }}
 											value={smoking}
 											onChange={(e) => setSmoking(e.target.value === "true")}
@@ -506,13 +438,13 @@ const Login = () => {
 											gap: "1.2rem",
 										}}
 									>
-										<FormLabel id="demo-radio-buttons-group-label">
+										<FormLabel id="alcohol-label">
 											Alcohol
 										</FormLabel>
 										<RadioGroup
-											aria-labelledby="demo-radio-buttons-group-label"
+											aria-labelledby="alcohol-label"
 											defaultValue="false"
-											name="radio-buttons-group"
+											name="alcohol"
 											sx={{ flexDirection: "row", gap: "1rem" }}
 											value={alcohol}
 											onChange={(e) => setAlcohol(e.target.value === "true")}
@@ -561,8 +493,7 @@ const Login = () => {
 							</form>
 						</Paper>
 					)}
-				</Container>
-			</Stack>
+			</AuthLayout>
 		</>
 	);
 };

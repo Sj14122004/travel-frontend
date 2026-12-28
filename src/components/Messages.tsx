@@ -17,7 +17,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import {
 	ANSWER,
@@ -31,7 +30,13 @@ import {
 	STOP_TYPING,
 	STOP_VIDEO_CALL,
 } from "../constants/events";
-import { useGetChatDetailsQuery, useGetMessagesQuery } from "../redux/api/api";
+import {
+	useGetChatDetailsQuery,
+	useGetIceServersQuery,
+	useGetMessagesQuery,
+} from "../redux/api/api";
+import { useErrorToast } from "../hooks/hooks";
+import { transformImage } from "../lib/features";
 import { RootState } from "../redux/store";
 import { useSocket } from "../socket";
 import { InputBox } from "../styles/StyledComponents";
@@ -48,31 +53,10 @@ import VideoCallIcon from "@mui/icons-material/VideoCall";
 import PhoneIcon from "@mui/icons-material/Phone";
 import VideocamIcon from "@mui/icons-material/Videocam";
 
-const iceConfiguration: RTCConfiguration = {
-	iceServers: [
-		{ urls: "stun:stun.relay.metered.ca:80" },
-		{
-			urls: "turn:global.relay.metered.ca:80",
-			username: "d490f11e657930dec32b831f",
-			credential: "G7efsIWMm+8ZBttT",
-		},
-		{
-			urls: "turn:global.relay.metered.ca:80?transport=tcp",
-			username: "d490f11e657930dec32b831f",
-			credential: "G7efsIWMm+8ZBttT",
-		},
-		{
-			urls: "turn:global.relay.metered.ca:443",
-			username: "d490f11e657930dec32b831f",
-			credential: "G7efsIWMm+8ZBttT",
-		},
-		{
-			urls: "turns:global.relay.metered.ca:443?transport=tcp",
-			username: "d490f11e657930dec32b831f",
-			credential: "G7efsIWMm+8ZBttT",
-		},
-	],
-};
+// Used until the server sends the relay servers
+const basicIceServers: RTCIceServer[] = [
+	{ urls: "stun:stun.relay.metered.ca:80" },
+];
 
 const Messages = ({
 	chatId,
@@ -87,7 +71,10 @@ const Messages = ({
 
 	const dispatch = useDispatch();
 
-	dispatch(removeNewMessageAlert(chatId));
+	// This chat is open, so whatever arrives in it counts as read
+	useEffect(() => {
+		dispatch(removeNewMessageAlert(chatId));
+	});
 
 	const socket = useSocket();
 
@@ -118,7 +105,7 @@ const Messages = ({
 	const [, setSendingPC] = useState<RTCPeerConnection | null>(null);
 	const [, setReceivingPC] = useState<RTCPeerConnection | null>(null);
 
-	const typingTimeout = useRef<number>();
+	const typingTimeout = useRef<ReturnType<typeof setTimeout>>();
 
 	const { data, isLoading, isError } = useGetChatDetailsQuery({
 		chatId,
@@ -128,6 +115,9 @@ const Messages = ({
 		chatId,
 		page,
 	});
+
+	const { data: relay } = useGetIceServersQuery();
+	const iceServers = relay?.iceServers ?? basicIceServers;
 
 	const members = data?.chat.members;
 
@@ -208,10 +198,10 @@ const Messages = ({
 		setCallerName("");
 		localStream?.getTracks().forEach((track) => track.stop());
 		remoteMediaStream?.getTracks().forEach((track) => track.stop());
-		outgoingVideoRef.current!.pause();
-		outgoingVideoRef.current!.srcObject = null;
-		remoteVideoRef.current!.pause();
-		remoteVideoRef.current!.srcObject = null;
+		outgoingVideoRef.current?.pause();
+		if (outgoingVideoRef.current) outgoingVideoRef.current.srcObject = null;
+		remoteVideoRef.current?.pause();
+		if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
 		localAudioTrack?.stop();
 		localVideoTrack?.stop();
 		remoteAudioTrack?.stop();
@@ -288,10 +278,10 @@ const Messages = ({
 		setOutgoingCall(false);
 		setVideoCall(false);
 		setCallerName("");
-		outgoingVideoRef.current!.pause();
-		outgoingVideoRef.current!.srcObject = null;
-		remoteVideoRef.current!.pause();
-		remoteVideoRef.current!.srcObject = null;
+		outgoingVideoRef.current?.pause();
+		if (outgoingVideoRef.current) outgoingVideoRef.current.srcObject = null;
+		remoteVideoRef.current?.pause();
+		if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
 		localStream?.getTracks().forEach((track) => track.stop());
 		remoteMediaStream?.getTracks().forEach((track) => track.stop());
 		localAudioTrack?.stop();
@@ -317,7 +307,7 @@ const Messages = ({
 		setIncomingCall(false);
 		setOutgoingCall(false);
 		setVideoCall(true);
-		const pc = new RTCPeerConnection(iceConfiguration);
+		const pc = new RTCPeerConnection({ iceServers });
 		setSendingPC(pc);
 
 		pc.addTrack(localAudioTrack!);
@@ -341,11 +331,11 @@ const Messages = ({
 				});
 			}
 		};
-	}, [localAudioTrack, localVideoTrack, socket, receiver]);
+	}, [localAudioTrack, localVideoTrack, socket, receiver, iceServers]);
 
 	const recieveOfferHandler = useCallback(
 		async ({ offer }: { offer: RTCSessionDescriptionInit }) => {
-			const pc = new RTCPeerConnection(iceConfiguration);
+			const pc = new RTCPeerConnection({ iceServers });
 			setReceivingPC(pc);
 
 			const stream = new MediaStream();
@@ -359,14 +349,12 @@ const Messages = ({
 				const { track, type } = e;
 				if (type == "audio") {
 					setRemoteAudioTrack(track);
-					// @ts-ignore
-					remoteVideoRef.current.srcObject.addTrack(track);
+					stream.addTrack(track);
 				} else {
 					setRemoteVideoTrack(track);
-					// @ts-ignore
-					remoteVideoRef.current.srcObject.addTrack(track);
+					stream.addTrack(track);
 				}
-				remoteVideoRef.current!.play();
+				remoteVideoRef.current?.play();
 			};
 
 			pc.setRemoteDescription(offer);
@@ -386,10 +374,8 @@ const Messages = ({
 					});
 				}
 			};
-			//@ts-ignore
-			window.pcr = pc;
 		},
-		[receiver, socket]
+		[receiver, socket, iceServers]
 	);
 
 	const receiveAnswerHandler = useCallback(
@@ -476,7 +462,10 @@ const Messages = ({
 			setOldMessages([]);
 			setMessage("");
 		};
-	}, [chatId]);
+	}, [chatId, setOldMessages]);
+
+	const failed = isError || oldMessagesChunk.isError;
+	useErrorToast(failed, "Invalid chat id");
 
 	useEffect(() => {
 		if (bottomRef.current) {
@@ -485,30 +474,29 @@ const Messages = ({
 	}, [messages]);
 
 	useEffect(() => {
-		if (outgoingCall) {
-			setInterval(() => {
-				setOutgoingCall(false);
-				localStream?.getTracks().forEach((track) => track.stop());
-			}, 30000);
-		}
+		if (!outgoingCall) return;
+		const unanswered = setTimeout(() => {
+			setOutgoingCall(false);
+			localStream?.getTracks().forEach((track) => track.stop());
+		}, 30000);
+		return () => clearTimeout(unanswered);
 	}, [outgoingCall, localStream]);
 
-	if (isError) {
-		toast.error("Invalid chat id");
-		return <Navigate to="/chat" />;
-	}
-	if (oldMessagesChunk.isError) {
-		toast.error("Invalid chat id");
-		return <Navigate to="/chat" />;
-	}
+	if (failed) return <Navigate to="/chat" replace />;
 
-	const allMessages = [...oldMessages, ...messages];
+	// New messages shift the pages, so an older page can repeat some of them
+	const allMessages = [
+		...new Map(
+			[...oldMessages, ...messages].map((message) => [message._id, message])
+		).values(),
+	];
 
 	return isLoading ? (
 		<Skeleton height={"100%"} width={"100%"} />
 	) : (
 		<div style={{ height: "100%", width: "100%" }}>
 			<Dialog
+				aria-label="Outgoing call"
 				open={outgoingCall}
 				sx={{
 					position: "absolute",
@@ -539,7 +527,8 @@ const Messages = ({
 					}}
 				>
 					<Avatar
-						src={data?.chat?.avatar[0] || ""}
+						src={transformImage(data?.chat?.avatar[0], 100)}
+						alt=""
 						sx={{ width: 80, height: 80, marginBottom: 2 }}
 					/>
 					<Typography variant="h5" fontWeight="bold" color="black">
@@ -571,7 +560,8 @@ const Messages = ({
 								transition: "transform 0.2s ease-in-out",
 							},
 						}}
-						onClick={cutVideoCallHandler}
+						aria-label="End call"
+							onClick={cutVideoCallHandler}
 					>
 						<PhoneIcon sx={{ rotate: "135deg" }} />
 					</IconButton>
@@ -579,6 +569,7 @@ const Messages = ({
 			</Dialog>
 
 			<Dialog
+				aria-label="Incoming call"
 				open={incomingCall}
 				sx={{
 					position: "absolute",
@@ -649,7 +640,8 @@ const Messages = ({
 										transition: "transform 0.2s ease-in-out",
 									},
 								}}
-								onClick={cutVideoCallHandler}
+								aria-label="End call"
+							onClick={cutVideoCallHandler}
 							>
 								<PhoneIcon sx={{ rotate: "135deg" }} />
 							</IconButton>
@@ -665,6 +657,7 @@ const Messages = ({
 										transition: "transform 0.2s ease-in-out",
 									},
 								}}
+								aria-label="Accept call"
 								onClick={acceptVideoCallHandler}
 							>
 								<VideocamIcon />
@@ -675,6 +668,7 @@ const Messages = ({
 			</Dialog>
 
 			<Dialog
+				aria-label="Video call"
 				open={videoCall}
 				sx={{
 					position: "absolute",
@@ -742,6 +736,7 @@ const Messages = ({
 									transition: "transform 0.2s ease-in-out",
 								},
 							}}
+							aria-label="End call"
 							onClick={cutVideoCallHandler}
 						>
 							<PhoneIcon sx={{ rotate: "135deg" }} />
@@ -790,6 +785,8 @@ const Messages = ({
 							position: "relative",
 							zIndex: 3,
 						}}
+						role="log"
+						aria-label="Messages"
 					>
 						{allMessages.map((message) => (
 							<MessageComponent
@@ -825,6 +822,8 @@ const Messages = ({
 					<IconButton
 						sx={{ rotate: "30deg", position: "absolute", left: "1.5rem" }}
 						ref={fileRef}
+						aria-label="Attach files"
+						aria-haspopup="menu"
 						onClick={() => dispatch(setFileMenu(true))}
 					>
 						<AttachFileIcon />
@@ -832,6 +831,8 @@ const Messages = ({
 
 					<InputBox
 						placeholder="Message"
+						aria-label="Message"
+						maxLength={5000}
 						value={message}
 						onChange={setMessageHandler}
 						sx={{ width: isOnline ? "92%" : "100%" }}
@@ -839,6 +840,7 @@ const Messages = ({
 
 					<IconButton
 						type="submit"
+						aria-label="Send message"
 						sx={{
 							backgroundColor: "#ea7070",
 							color: "white",
@@ -867,6 +869,7 @@ const Messages = ({
 								position: "absolute",
 								right: "1.5rem",
 							}}
+							aria-label="Start video call"
 							onClick={videoCallHandler}
 						>
 							<VideoCallIcon />

@@ -16,11 +16,11 @@ const UserGuide = () => {
 			<SEO
 				title="User Guide - How to Use Travel Link | Travel Link"
 				description="Get started with Travel Link using our comprehensive user guide. Learn how to connect with travel partners, explore destinations, manage your profile, and make the most of our features. Follow our step-by-step instructions and tips to enhance your travel experience with Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"}>
 				<IconButton
+					aria-label="Open menu"
 					sx={{
 						display: { xs: "block", lg: "none" },
 						position: "absolute",
@@ -48,7 +48,7 @@ const UserGuide = () => {
 					<Header />
 				</Grid>
 				<Grid
-					item
+					item component="main" tabIndex={0}
 					minHeight={"100vh"}
 					xs={12}
 					lg={10}

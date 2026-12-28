@@ -16,11 +16,11 @@ const Notifications = () => {
 			<SEO
 				title="View Notifications and Updates | Travel Link"
 				description="Stay up-to-date with your latest interactions on Travel Link. View notifications for connection requests and important updates about your travel plans. Keep track of your activity and never miss an important alert with Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"}>
 				<IconButton
+					aria-label="Open menu"
 					sx={{
 						display: { xs: "block", lg: "none" },
 						position: "absolute",
@@ -48,7 +48,7 @@ const Notifications = () => {
 					<Header />
 				</Grid>
 				<Grid
-					item
+					item component="main"
 					minHeight={"100vh"}
 					xs={12}
 					lg={10}

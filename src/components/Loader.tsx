@@ -8,7 +8,6 @@ const Loader = () => {
 			<SEO
 				title="Loading... | Travel Link"
 				description="Please wait while Travel Link loads. Our platform is preparing to connect you with travel partners and exciting destinations. Experience seamless navigation and enhanced features as we get you to your travel adventures quickly."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Box
@@ -19,7 +18,7 @@ const Loader = () => {
 					height: "100vh",
 				}}
 			>
-				<CircularProgress color="primary" />
+				<CircularProgress color="primary" aria-label="Loading" />
 			</Box>
 		</>
 	);

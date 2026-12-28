@@ -14,7 +14,6 @@ const Explore = () => {
 			<SEO
 				title="Explore Travel Partners and Destinations | Travel Link"
 				description="Explore Travel Link to discover travel partners, exciting destinations, and upcoming trips. Browse profiles, find like-minded adventurers, and plan your next journey. Dive into the world of travel opportunities and make new connections with Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"}>
@@ -35,7 +34,7 @@ const Explore = () => {
 					<Header />
 				</Drawer>
 				<Grid
-					item
+					item component="main"
 					height={"100%"}
 					xs={12}
 					lg={10}

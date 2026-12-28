@@ -1,23 +1,19 @@
 import { Button, Stack, Typography } from "@mui/material";
-import img from "../assets/Screenshot 2024-08-17 151515.png";
-import img1 from "../assets/Screenshot 2024-08-17 153032.png";
-import img2 from "../assets/Screenshot 2024-08-17 154033.png";
-import img3 from "../assets/Screenshot 2024-08-17 154102.png";
-import img4 from "../assets/Screenshot 2024-08-17 155259.png";
+import img from "../assets/optimized/status-1200.webp";
+import img1 from "../assets/optimized/search.webp";
+import img2 from "../assets/optimized/profile.webp";
+import img3 from "../assets/optimized/chat.webp";
+import img4 from "../assets/optimized/sign-up.webp";
 import { useNavigate } from "react-router-dom";
 import KeyboardBackspaceIcon from "@mui/icons-material/KeyboardBackspace";
 import SEO from "../components/Seo";
+import seo from "../constants/seo.json";
 
 const HowItWorks = () => {
 	const navigate = useNavigate();
 	return (
 		<>
-			<SEO
-				title="User Guide - How to Use Travel Link | Travel Link"
-				description="Get started with Travel Link using our comprehensive user guide. Learn how to connect with travel partners, explore destinations, manage your profile, and make the most of our features. Follow our step-by-step instructions and tips to enhance your travel experience with Travel Link."
-				type="Travel Partner Website"
-				name="Travel Link"
-			/>
+			<SEO {...seo["/how-it-works"]} name="Travel Link" />
 			<Stack
 				width={"100vw"}
 				height={{ xs: "140vh", md: "100vh" }}
@@ -35,6 +31,7 @@ const HowItWorks = () => {
 				<Button
 					variant="contained"
 					sx={{ position: "absolute", top: "2rem", left: "1.5rem" }}
+					aria-label="Back to home"
 					onClick={() => navigate("/")}
 				>
 					<KeyboardBackspaceIcon />
@@ -42,6 +39,7 @@ const HowItWorks = () => {
 				<Typography
 					textAlign={"center"}
 					variant="h4"
+				component="h1"
 					mt={{ xs: "3rem", sm: 0 }}
 				>
 					How to get started
@@ -64,8 +62,9 @@ const HowItWorks = () => {
 						</Typography>
 						<img
 							src={img4}
-							alt="avatar"
-							style={{ height: "84%", width: "100%", objectFit: "contain" }}
+							alt="Sign up form"
+							decoding="async"
+							style={{ aspectRatio: "1919 / 969", height: "84%", width: "100%", objectFit: "contain" }}
 						/>
 					</Stack>
 					<Stack
@@ -77,8 +76,9 @@ const HowItWorks = () => {
 						</Typography>
 						<img
 							src={img}
-							alt="avatar"
-							style={{ height: "84%", width: "100%", objectFit: "contain" }}
+							alt="Profile page with the looking for traveller switch"
+							decoding="async"
+							style={{ aspectRatio: "1916 / 937", height: "84%", width: "100%", objectFit: "contain" }}
 						/>
 					</Stack>
 					<Stack
@@ -90,8 +90,9 @@ const HowItWorks = () => {
 						</Typography>
 						<img
 							src={img1}
-							alt="avatar"
-							style={{ height: "84%", width: "100%", objectFit: "contain" }}
+							alt="Search page listing travellers"
+							decoding="async"
+							style={{ aspectRatio: "1598 / 970", height: "84%", width: "100%", objectFit: "contain" }}
 						/>
 					</Stack>
 					<Stack
@@ -103,8 +104,9 @@ const HowItWorks = () => {
 						</Typography>
 						<img
 							src={img2}
-							alt="avatar"
-							style={{ height: "84%", width: "100%", objectFit: "contain" }}
+							alt="Traveller profile with a Send Friend Request button"
+							decoding="async"
+							style={{ aspectRatio: "1598 / 969", height: "84%", width: "100%", objectFit: "contain" }}
 						/>
 					</Stack>
 					<Stack
@@ -117,8 +119,9 @@ const HowItWorks = () => {
 						</Typography>
 						<img
 							src={img3}
-							alt="avatar"
-							style={{ height: "84%", width: "100%", objectFit: "contain" }}
+							alt="Chat page"
+							decoding="async"
+							style={{ aspectRatio: "1597 / 971", height: "84%", width: "100%", objectFit: "contain" }}
 						/>
 					</Stack>
 				</Stack>

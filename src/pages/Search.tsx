@@ -16,11 +16,11 @@ const Search = () => {
 			<SEO
 				title="Search for Travel Partners | Travel Link"
 				description="Search on Travel Link to find travel partners that match your preferences. Use advanced filters to connect with like-minded travelers and discover trips that align with your travel goals. Start your search and embark on your next adventure with Travel Link."
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Grid container height={"100vh"} width={"100vw"}>
 				<IconButton
+					aria-label="Open menu"
 					sx={{
 						display: { xs: "block", lg: "none" },
 						position: "absolute",
@@ -47,7 +47,7 @@ const Search = () => {
 				>
 					<Header />
 				</Grid>
-				<Grid item height={"100%"} xs={12} lg={10} bgcolor={"whitesmoke"}>
+				<Grid item component="main" height={"100%"} xs={12} lg={10} bgcolor={"whitesmoke"}>
 					<SearchComponent />
 				</Grid>
 			</Grid>

@@ -1,4 +1,9 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import {
+	createApi,
+	fetchBaseQuery,
+	retry,
+} from "@reduxjs/toolkit/query/react";
+import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
 import { server } from "../../constants/constants";
 import {
 	ChatDetailsResponse,
@@ -17,16 +22,53 @@ import {
 	verifyUserInput,
 } from "../../types/apiTypes";
 
+/**
+ * Every call has a timeout. Reads that fail because of the network or a server
+ * error are tried twice more; changes are never repeated automatically.
+ */
+const baseQuery = retry(
+	fetchBaseQuery({
+		baseUrl: `${server}/api/v1/`,
+		credentials: "include",
+		timeout: 20_000,
+	}),
+	{
+		retryCondition: (error, _args, { attempt, baseQueryApi }) => {
+			const { status } = error as { status?: number | string };
+			return (
+				baseQueryApi.type === "query" &&
+				attempt <= 2 &&
+				(status === "FETCH_ERROR" ||
+					status === "TIMEOUT_ERROR" ||
+					(typeof status === "number" && status >= 500))
+			);
+		},
+	}
+);
+
+const UPLOAD_TIMEOUT = 90_000;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AppDispatch = ThunkDispatch<any, any, UnknownAction>;
+
+type Page = { hasMore: boolean };
+
+/** Lists load page by page; after a change, every loaded page is refreshed. */
+const pages = {
+	initialPageParam: 1,
+	getNextPageParam: (last: Page, _all: Page[], page: number) =>
+		last.hasMore ? page + 1 : undefined,
+};
+
 export const api = createApi({
 	reducerPath: "api",
-	baseQuery: fetchBaseQuery({ baseUrl: `${server}/api/v1/` }),
+	baseQuery,
 	tagTypes: ["Travel", "Notification", "Rating", "Upvote", "Chat"],
 	endpoints: (builder) => ({
 		loginUser: builder.mutation<loginUserResponse, loginUserInput>({
 			query: ({ email, password, cloudflareToken }) => ({
 				url: "user/login",
 				method: "POST",
-				credentials: "include",
 				body: { email, password, cloudflareToken },
 			}),
 		}),
@@ -34,16 +76,30 @@ export const api = createApi({
 			query: ({ formData }) => ({
 				url: "user/register",
 				method: "POST",
-				credentials: "include",
+				timeout: UPLOAD_TIMEOUT,
 				body: formData,
 			}),
 		}),
-		logoutUser: builder.query<Omit<loginUserResponse, "user">, void>({
+		logoutUser: builder.mutation<Omit<loginUserResponse, "user">, void>({
 			query: () => ({
 				url: "user/logout",
-				method: "GET",
-				credentials: "include",
+				method: "POST",
 			}),
+		}),
+		forgotPassword: builder.mutation<
+			Omit<loginUserResponse, "user">,
+			{ email: string }
+		>({
+			query: (body) => ({ url: "user/password/forgot", method: "POST", body }),
+		}),
+		resetPassword: builder.mutation<
+			Omit<loginUserResponse, "user">,
+			{ token: string; password: string }
+		>({
+			query: (body) => ({ url: "user/password/reset", method: "PUT", body }),
+		}),
+		getIceServers: builder.query<{ iceServers: RTCIceServer[] }, void>({
+			query: () => "user/ice-servers",
 		}),
 		verifyUser: builder.mutation<
 			Omit<loginUserResponse, "user">,
@@ -52,24 +108,22 @@ export const api = createApi({
 			query: ({ id, token }) => ({
 				url: "user/verify",
 				method: "PUT",
-				credentials: "include",
 				body: { id, token },
 			}),
 		}),
-		popularTravellers: builder.query<popularTravellersResponse, void>({
-			query: () => ({
-				url: "user/popular",
-				method: "GET",
-				credentials: "include",
-			}),
-			keepUnusedDataFor: 0,
+		popularTravellers: builder.infiniteQuery<
+			popularTravellersResponse,
+			void,
+			number
+		>({
+			infiniteQueryOptions: pages,
+			query: ({ pageParam }) => ({ url: "user/popular", params: { page: pageParam } }),
 			providesTags: ["Upvote"],
 		}),
 		myProfile: builder.query<Omit<loginUserResponse, "message">, void>({
 			query: () => ({
 				url: "user/my",
 				method: "GET",
-				credentials: "include",
 			}),
 			providesTags: ["Travel"],
 		}),
@@ -80,7 +134,6 @@ export const api = createApi({
 			query: ({ destination, date, explore = false }) => ({
 				url: `user/travel`,
 				method: "PUT",
-				credentials: "include",
 				body: {
 					destination,
 					date,
@@ -89,60 +142,46 @@ export const api = createApi({
 			}),
 			invalidatesTags: ["Travel"],
 		}),
-		getFriendRequests: builder.query<getFriendRequestsResponse, void>({
-			query: () => ({
-				url: "request/friends",
-				method: "GET",
-				credentials: "include",
-			}),
+		getFriendRequests: builder.infiniteQuery<
+			getFriendRequestsResponse,
+			void,
+			number
+		>({
+			infiniteQueryOptions: pages,
+			query: ({ pageParam }) => ({ url: "request/friends", params: { page: pageParam } }),
 			providesTags: ["Notification"],
-			keepUnusedDataFor: 0,
 		}),
-		getNotifications: builder.query<getFriendRequestsResponse, void>({
-			query: () => ({
-				url: "request/notifications",
-				method: "GET",
-				credentials: "include",
-			}),
+		getNotifications: builder.infiniteQuery<
+			getFriendRequestsResponse,
+			void,
+			number
+		>({
+			infiniteQueryOptions: pages,
+			query: ({ pageParam }) => ({ url: "request/notifications", params: { page: pageParam } }),
 			providesTags: ["Notification"],
-			keepUnusedDataFor: 0,
 		}),
 		getRecentActivites: builder.query<getRecentActivityRespone, void>({
 			query: () => ({
 				url: "request/recent",
 				method: "GET",
-				credentials: "include",
 			}),
 			providesTags: ["Notification"],
-			keepUnusedDataFor: 0,
 		}),
-		searchTravellers: builder.query<
+		searchTravellers: builder.infiniteQuery<
 			popularTravellersResponse,
-			searchTravellersInput
+			searchTravellersInput,
+			number
 		>({
-			query: ({ age, sex, destination }) => {
-				let url = "user/search";
-				const params = [];
-
-				if (age) {
-					params.push(`age=${age}`);
-				}
-				if (sex) {
-					params.push(`sex=${sex}`);
-				}
-				if (destination) {
-					params.push(`destination=${destination}`);
-				}
-
-				if (params.length) {
-					url += `?${params.join("&")}`;
-				}
-				return {
-					url,
-					method: "GET",
-					credentials: "include",
-				};
-			},
+			infiniteQueryOptions: pages,
+			query: ({ queryArg: { age, sex, destination }, pageParam }) => ({
+				url: "user/search",
+				params: {
+					page: pageParam,
+					...(age && { age }),
+					...(sex && { sex }),
+					...(destination && { destination }),
+				},
+			}),
 			providesTags: ["Travel"],
 		}),
 		getProfile: builder.query<
@@ -152,7 +191,6 @@ export const api = createApi({
 			query: ({ id }) => ({
 				url: `user/profile/${id}`,
 				method: "GET",
-				credentials: "include",
 			}),
 		}),
 		sendFriendRequest: builder.mutation<
@@ -162,7 +200,6 @@ export const api = createApi({
 			query: ({ receiver }) => ({
 				url: "request/new",
 				method: "POST",
-				credentials: "include",
 				body: { receiver },
 			}),
 			invalidatesTags: ["Notification"],
@@ -172,7 +209,6 @@ export const api = createApi({
 				query: ({ id }) => ({
 					url: `user/upvoted/${id}`,
 					method: "GET",
-					credentials: "include",
 				}),
 				providesTags: ["Rating"],
 			}
@@ -184,18 +220,25 @@ export const api = createApi({
 			query: ({ id }) => ({
 				url: "user/rating",
 				method: "PUT",
-				credentials: "include",
 				body: { id },
 			}),
+			onQueryStarted: ({ id }, { dispatch, queryFulfilled }) => {
+				const change = dispatch(
+					api.util.updateQueryData("hasUpvotedProfile", { id }, (draft) => {
+						draft.isPresent = !draft.isPresent;
+					})
+				);
+				queryFulfilled.catch(change.undo);
+			},
 			invalidatesTags: ["Rating", "Upvote", "Notification"],
 		}),
-		myChats: builder.query<myChatsResponse, void>({
-			query: () => ({
-				url: `chat/my`,
-				method: "GET",
-				credentials: "include",
-			}),
-			keepUnusedDataFor: 0,
+		myChats: builder.infiniteQuery<
+			myChatsResponse,
+			void,
+			number
+		>({
+			infiniteQueryOptions: pages,
+			query: ({ pageParam }) => ({ url: "chat/my", params: { page: pageParam } }),
 			providesTags: ["Chat"],
 		}),
 		acceptRequest: builder.mutation<
@@ -205,9 +248,12 @@ export const api = createApi({
 			query: ({ requestId, accept }) => ({
 				url: "request/accept",
 				method: "PUT",
-				credentials: "include",
 				body: { requestId, accept },
 			}),
+			onQueryStarted: ({ requestId }, { dispatch, queryFulfilled }) => {
+				const undo = removeRequest(dispatch, requestId);
+				queryFulfilled.catch(undo);
+			},
 			invalidatesTags: ["Chat", "Notification"],
 		}),
 		deleteNotification: builder.mutation<
@@ -217,8 +263,11 @@ export const api = createApi({
 			query: ({ id }) => ({
 				url: `request/${id}`,
 				method: "DELETE",
-				credentials: "include",
 			}),
+			onQueryStarted: ({ id }, { dispatch, queryFulfilled }) => {
+				const undo = removeRequest(dispatch, id);
+				queryFulfilled.catch(undo);
+			},
 			invalidatesTags: ["Notification"],
 		}),
 		getChatDetails: builder.query<
@@ -228,7 +277,6 @@ export const api = createApi({
 			query: ({ chatId }) => ({
 				url: `chat/${chatId}`,
 				method: "GET",
-				credentials: "include",
 			}),
 			providesTags: ["Chat"],
 		}),
@@ -239,7 +287,6 @@ export const api = createApi({
 			query: ({ chatId, page }) => ({
 				url: `message/${chatId}?page=${page}`,
 				method: "GET",
-				credentials: "include",
 			}),
 			keepUnusedDataFor: 0,
 		}),
@@ -248,7 +295,7 @@ export const api = createApi({
 				query: (formData) => ({
 					url: "message/attachments",
 					method: "POST",
-					credentials: "include",
+					timeout: UPLOAD_TIMEOUT,
 					body: formData,
 				}),
 				invalidatesTags: ["Chat"],
@@ -258,8 +305,23 @@ export const api = createApi({
 			query: () => ({
 				url: `request/read`,
 				method: "PUT",
-				credentials: "include",
 			}),
+			onQueryStarted: (_arg, { dispatch, queryFulfilled }) => {
+				const changes = [
+					dispatch(
+						api.util.updateQueryData("getNotifications", undefined, (draft) => {
+							for (const page of draft.pages)
+								for (const request of page.requests) request.read = true;
+						})
+					),
+					dispatch(
+						api.util.updateQueryData("getUnreadCount", undefined, (draft) => {
+							draft.unreadNotifications = 0;
+						})
+					),
+				];
+				queryFulfilled.catch(() => changes.forEach((change) => change.undo()));
+			},
 			invalidatesTags: ["Notification"],
 		}),
 		getUnreadCount: builder.query<
@@ -269,30 +331,47 @@ export const api = createApi({
 			query: () => ({
 				url: `request/unread`,
 				method: "GET",
-				credentials: "include",
 			}),
 			providesTags: ["Notification"],
 		}),
 	}),
 });
 
+/** Takes a request out of both lists straight away. Returns a way to put it back. */
+const removeRequest = (dispatch: AppDispatch, id: string) => {
+	const changes = (["getNotifications", "getFriendRequests"] as const).map(
+		(list) =>
+			dispatch(
+				api.util.updateQueryData(list, undefined, (draft) => {
+					for (const page of draft.pages) {
+						page.requests = page.requests.filter(({ _id }) => _id !== id);
+					}
+				})
+			)
+	);
+	return () => changes.forEach((change) => change.undo());
+};
+
 export const {
 	useLoginUserMutation,
 	useRegisterUserMutation,
-	useLazyLogoutUserQuery,
+	useLogoutUserMutation,
+	useForgotPasswordMutation,
+	useResetPasswordMutation,
+	useGetIceServersQuery,
 	useVerifyUserMutation,
 	useMyProfileQuery,
 	useUpdateTravellerStatusMutation,
-	useGetFriendRequestsQuery,
-	useGetNotificationsQuery,
+	useGetFriendRequestsInfiniteQuery,
+	useGetNotificationsInfiniteQuery,
 	useGetRecentActivitesQuery,
-	usePopularTravellersQuery,
-	useSearchTravellersQuery,
+	usePopularTravellersInfiniteQuery,
+	useSearchTravellersInfiniteQuery,
 	useGetProfileQuery,
 	useSendFriendRequestMutation,
 	useHasUpvotedProfileQuery,
 	useUpvoteProfileMutation,
-	useMyChatsQuery,
+	useMyChatsInfiniteQuery,
 	useAcceptRequestMutation,
 	useDeleteNotificationMutation,
 	useGetChatDetailsQuery,

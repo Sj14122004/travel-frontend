@@ -1,20 +1,18 @@
 import { Button, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import img from "../assets/Screenshot 2024-08-17 151515.png";
-import img2 from "../assets/image.png";
-import img1 from "../assets/image1.png";
+import heroLarge from "../assets/optimized/status-1916.webp";
+import heroMedium from "../assets/optimized/status-1200.webp";
+import heroSmall from "../assets/optimized/status-800.webp";
+import img2 from "../assets/optimized/friend-requests.webp";
+import img1 from "../assets/optimized/find-travellers.webp";
 import SEO from "../components/Seo";
+import seo from "../constants/seo.json";
 
 const Home = () => {
 	const navigate = useNavigate();
 	return (
 		<>
-			<SEO
-				title="Find Travel Partners and Connect with Fellow Travelers | Travel Link"
-				description="Travel Link is your go-to platform for connecting with like-minded travelers. Discover travel partners, plan trips together, and embark on unforgettable journeys. Whether you're a solo adventurer or looking for a group, Travel Link helps you find the perfect companions for your travels."
-				type="Travel Partner Website"
-				name="Travel Link"
-			/>
+			<SEO {...seo["/"]} name="Travel Link" />
 			<Stack
 				sx={{
 					height: "100vh",
@@ -31,7 +29,7 @@ const Home = () => {
 					justifyContent={"space-between"}
 					borderBottom={"1px solid #A8A8A8"}
 				>
-					<Typography variant="h4" fontWeight={"bold"}>
+					<Typography variant="h4" component="p" fontWeight={"bold"}>
 						Travel Link
 					</Typography>
 
@@ -53,6 +51,7 @@ const Home = () => {
 				>
 					<Stack width={"100%"} alignItems={"center"} gap={"1rem"}>
 						<Typography
+							component="h1"
 							fontSize={"3rem"}
 							fontWeight={"bold"}
 							lineHeight={"1.2"}
@@ -84,11 +83,15 @@ const Home = () => {
 
 					<Stack width={{ xs: "100%", md: "80%" }} height={"70%"}>
 						<img
-							src={img}
-							alt="background"
+							src={heroLarge}
+							srcSet={`${heroSmall} 800w, ${heroMedium} 1200w, ${heroLarge} 1916w`}
+							sizes="(min-width: 900px) 72vw, 90vw"
+							alt="A Travel Link profile with the looking for traveller switch"
 							width={"100%"}
 							height={"100%"}
 							style={{
+								// Keeps the space free while the image loads
+								aspectRatio: "1916 / 937",
 								borderTopLeftRadius: "20px",
 								borderTopRightRadius: "20px",
 							}}
@@ -111,6 +114,7 @@ const Home = () => {
 						gap={"2rem"}
 					>
 						<Typography
+							component="h2"
 							width={{ xs: "100%", md: "40%" }}
 							fontSize={"2rem"}
 							fontWeight={"bold"}
@@ -141,7 +145,9 @@ const Home = () => {
 							<h3>Find Travellers Easily</h3>
 							<img
 								src={img1}
-								alt="background"
+								alt="Search results showing travellers"
+								loading="lazy"
+								decoding="async"
 								width={"70%"}
 								height={"90%"}
 								style={{ borderRadius: "20px" }}
@@ -159,7 +165,9 @@ const Home = () => {
 							<h3>Send Friend Requests Realtime</h3>
 							<img
 								src={img2}
-								alt="background"
+								alt="A traveller's profile with a Send Friend Request button"
+								loading="lazy"
+								decoding="async"
 								width={"70%"}
 								height={"90%"}
 								style={{ borderRadius: "20px" }}

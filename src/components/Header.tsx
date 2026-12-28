@@ -13,25 +13,25 @@ import {
 	Stack,
 	Typography,
 } from "@mui/material";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { useState } from "react";
-import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import {
+	api,
 	useGetUnreadCountQuery,
-	useLazyLogoutUserQuery,
+	useLogoutUserMutation,
 } from "../redux/api/api";
 import { setUser } from "../redux/reducers/userReducer";
 import { RootState } from "../redux/store";
-import { ErrorResponse } from "../types/apiTypes";
+import { transformImage } from "../lib/features";
+import { withToast } from "../lib/request";
 import { setIsDrawerOpen } from "../redux/reducers/miscReducer";
 
 const Header = () => {
 	const { user } = useSelector((state: RootState) => state.user);
 	const { newMessagesAlert } = useSelector((state: RootState) => state.chat);
-	const [logout] = useLazyLogoutUserQuery();
-	const { data, isLoading, isError } = useGetUnreadCountQuery();
+	const [logout] = useLogoutUserMutation();
+	const { data, isLoading } = useGetUnreadCountQuery();
 
 	const dispatch = useDispatch();
 	const navigate = useNavigate();
@@ -39,33 +39,19 @@ const Header = () => {
 	const [loading, setIsLoading] = useState(false);
 
 	const logoutHandler = async () => {
+		if (loading) return;
 		setIsLoading(true);
-		const id = toast.loading("Logging Out");
 		dispatch(setIsDrawerOpen(false));
 
-		try {
-			const res = await logout();
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-				dispatch(setUser(null));
-				navigate("/");
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
+		if (await withToast("Logging Out", logout())) {
+			dispatch(setUser(null));
+			// The next person on this device must not see this person's data
+			dispatch(api.util.resetApiState());
+			navigate("/");
 		}
 		setIsLoading(false);
 	};
 
-	if (isError) {
-		return toast.error("Something went wrong");
-	}
 	return (
 		<Stack height={"100%"} width={"100%"} direction={"column"} gap={"1rem"}>
 			<Stack
@@ -75,13 +61,14 @@ const Header = () => {
 				height={"25%"}
 				borderBottom={"1px solid gray"}
 			>
-				<Typography variant="h4" alignSelf={"center"} fontWeight={"700"}>
+				<Typography variant="h4" component="p" alignSelf={"center"} fontWeight={"700"}>
 					Travel Link
 				</Typography>
 
 				<Stack alignSelf={"center"} alignItems={"center"}>
 					<Avatar
-						src={user?.avatar.url}
+						src={user ? transformImage(user.avatar.url, 50) : undefined}
+						alt=""
 						sx={{ height: "3rem", width: "3rem" }}
 					/>
 					<Typography fontWeight={600}>{user?.name}</Typography>
@@ -97,10 +84,11 @@ const Header = () => {
 				</Stack>
 			</Stack>
 
-			<Stack padding={"1rem"} width={"100%"} height={"75%"}>
+			<Stack component="nav" aria-label="Main" padding={"1rem"} width={"100%"} height={"75%"}>
 				<Stack gap={"1.2rem"} flexGrow={1}>
 					<Link
 						to={"/explore"}
+						aria-current={window.location.pathname === "/explore" ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color:
@@ -116,6 +104,7 @@ const Header = () => {
 					</Link>
 					<Link
 						to={"/search"}
+						aria-current={window.location.pathname === "/search" ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color: window.location.pathname === "/search" ? "tomato" : "gray",
@@ -130,6 +119,7 @@ const Header = () => {
 					</Link>
 					<Link
 						to={"/chat"}
+						aria-current={window.location.pathname.startsWith("/chat") ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color: window.location.pathname.startsWith("/chat")
@@ -168,6 +158,7 @@ const Header = () => {
 					</Link>
 					<Link
 						to={"/notifications"}
+						aria-current={window.location.pathname === "/notifications" ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color:
@@ -211,6 +202,7 @@ const Header = () => {
 					</Link>
 					<Link
 						to={"/profile"}
+						aria-current={window.location.pathname === "/profile" ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color:
@@ -229,6 +221,7 @@ const Header = () => {
 				<Stack gap={"1.2rem"}>
 					<Link
 						to={"/guide"}
+						aria-current={window.location.pathname === "/guide" ? "page" : undefined}
 						style={{
 							textDecoration: "none",
 							color: window.location.pathname === "/guide" ? "tomato" : "gray",

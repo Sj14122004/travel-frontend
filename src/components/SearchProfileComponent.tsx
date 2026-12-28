@@ -3,9 +3,7 @@ import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import ThumbUpAltIcon from "@mui/icons-material/ThumbUpAlt";
 import ThumbUpOffAltIcon from "@mui/icons-material/ThumbUpOffAlt";
 import { Button, IconButton, Skeleton, Stack, Typography } from "@mui/material";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { useState } from "react";
-import toast from "react-hot-toast";
 import { Navigate, useParams } from "react-router-dom";
 import {
 	useGetProfileQuery,
@@ -13,9 +11,10 @@ import {
 	useSendFriendRequestMutation,
 	useUpvoteProfileMutation,
 } from "../redux/api/api";
-import { ErrorResponse } from "../types/apiTypes";
-import Loader from "./Loader";
-import { calculateAge } from "../lib/features";
+import { useErrorToast } from "../hooks/hooks";
+import { calculateAge, capitalize, transformImage } from "../lib/features";
+import { withToast } from "../lib/request";
+import { ErrorState } from "./StateMessage";
 import SEO from "./Seo";
 
 const SearchProfileComponent = () => {
@@ -23,81 +22,45 @@ const SearchProfileComponent = () => {
 	const [upvoteLoading, setUpvoteLoading] = useState(false);
 	const params = useParams();
 
-	const { data, isLoading, isError } = useGetProfileQuery({ id: params.id! });
+	const { data, isLoading, isError, error, refetch } = useGetProfileQuery({
+		id: params.id!,
+	});
 	const [sendFriendRequest] = useSendFriendRequestMutation();
-	const {
-		data: upvoted,
-		isLoading: upvotedLoading,
-		isError: upvotedError,
-	} = useHasUpvotedProfileQuery({ id: params.id! });
+	const { data: upvoted, isLoading: upvotedLoading } =
+		useHasUpvotedProfileQuery({ id: params.id! });
 	const [upvoteProfile] = useUpvoteProfileMutation();
 
-	if (isError) {
-		toast.error("Invalid User Id");
-		return <Navigate to={"/search"} />;
-	}
+	const notFound =
+		isError && "status" in error && (error.status === 400 || error.status === 404);
+	useErrorToast(isError, notFound ? "Invalid User Id" : "Something went wrong");
 
-	if (upvotedError) {
-		toast.error("Invalid User Id");
-		return <Navigate to={"/search"} />;
-	}
+	if (notFound) return <Navigate to={"/search"} replace />;
+	if (isError && !data) return <ErrorState onAction={refetch} />;
 
 	const submitHandler = async () => {
+		if (loading) return;
 		setIsLoading(true);
-		const id = toast.loading("Sending Friend Request...");
-
-		try {
-			const res = await sendFriendRequest({
-				receiver: params.id!,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		}
+		await withToast(
+			"Sending Friend Request...",
+			sendFriendRequest({ receiver: params.id! })
+		);
 		setIsLoading(false);
 	};
 
 	const upvotePerson = async () => {
+		if (upvoteLoading) return;
 		setUpvoteLoading(true);
-		const id = toast.loading("Upvoting...");
-
-		try {
-			const res = await upvoteProfile({
-				id: params.id!,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		}
+		await withToast("Upvoting...", upvoteProfile({ id: params.id! }));
 		setUpvoteLoading(false);
 	};
 
 	return isLoading ? (
-		<Loader />
+		<ProfileSkeleton />
 	) : (
 		<>
 			<SEO
-				title={`${data?.user?.name} - Travel Partner Profile | Travel Link}`}
+				title={`${data?.user?.name} - Travel Partner Profile | Travel Link`}
 				description={`Explore the profile of ${data?.user?.name} on Travel Link. Learn about their travel interests, past adventures, and upcoming trips. Connect with them to find potential travel partners and join in their exciting journeys. Discover more about ${data?.user?.name} and enhance your travel experience with Travel Link.`}
-				type="Travel Partner Website"
 				name="Travel Link"
 			/>
 			<Stack
@@ -113,7 +76,8 @@ const SearchProfileComponent = () => {
 					gap={"1rem"}
 				>
 					<img
-						src={data?.user?.avatar.url}
+						src={data?.user && transformImage(data.user.avatar.url, 800)}
+						alt={data?.user?.name}
 						style={{
 							height: "90%",
 							width: "100%",
@@ -144,14 +108,13 @@ const SearchProfileComponent = () => {
 					gap={"1.9rem"}
 				>
 					<Stack direction={"row"} width={"100%"} alignItems={"center"}>
-						<Typography flexGrow={1}>
+						<Typography component="h1" flexGrow={1}>
 							<b style={{ fontSize: "1.5rem" }}>{data?.user?.name}</b>
 						</Typography>
 						<Stack direction={"row"}>
 							<LocationOnOutlinedIcon sx={{ color: "tomato" }} />
 							<Typography>
-								{data?.user?.city.charAt(0).toUpperCase() +
-									(data?.user?.city.slice(1) as string)}
+								{capitalize(data?.user?.city)}
 							</Typography>
 						</Stack>
 					</Stack>
@@ -212,8 +175,9 @@ const SearchProfileComponent = () => {
 					>
 						Destination:{" "}
 						<b>
-							{data?.user?.destination?.charAt(0).toUpperCase() +
-								(data?.user?.destination?.slice(1) as string)}
+							{data?.user?.destination
+								? capitalize(data.user.destination)
+								: "Not decided"}
 						</b>
 					</Typography>
 
@@ -226,7 +190,11 @@ const SearchProfileComponent = () => {
 						}}
 					>
 						Date:{" "}
-						<b>{`${new Date(data?.user?.date as string).toDateString()}`}</b>
+						<b>
+							{data?.user?.date
+								? new Date(data.user.date).toDateString()
+								: "Not decided"}
+						</b>
 					</Typography>
 
 					{upvotedLoading ? (
@@ -234,7 +202,12 @@ const SearchProfileComponent = () => {
 					) : (
 						<Stack direction={"row"} gap={"1rem"} alignItems={"center"}>
 							<Typography>Upvote the profile:</Typography>
-							<IconButton onClick={upvotePerson} disabled={upvoteLoading}>
+							<IconButton
+								onClick={upvotePerson}
+								disabled={upvoteLoading}
+								aria-label="Upvote the profile"
+								aria-pressed={Boolean(upvoted?.isPresent)}
+							>
 								{upvoted?.isPresent ? (
 									<ThumbUpAltIcon sx={{ fontSize: "2rem", color: "black" }} />
 								) : (
@@ -250,5 +223,42 @@ const SearchProfileComponent = () => {
 		</>
 	);
 };
+
+/** Same shape as the page, so nothing jumps when the profile arrives. */
+const ProfileSkeleton = () => (
+	<Stack
+		width={"100%"}
+		height={"100%"}
+		direction={{ xs: "column", md: "row" }}
+		padding={"2rem"}
+		gap={{ xs: "4rem", md: "2rem" }}
+		aria-busy
+		aria-label="Loading profile"
+	>
+		<Stack
+			height={{ xs: "50%", md: "100%" }}
+			width={{ xs: "100%", md: "50%" }}
+			gap={"1rem"}
+		>
+			<Skeleton
+				variant="rounded"
+				height={"90%"}
+				sx={{ borderRadius: "10px", marginTop: "1rem" }}
+			/>
+			<Skeleton variant="rounded" height={"3.5rem"} />
+		</Stack>
+		<Stack
+			height={{ xs: "50%", md: "100%" }}
+			width={{ xs: "100%", md: "50%" }}
+			padding={"1rem"}
+			gap={"1.9rem"}
+		>
+			<Skeleton height={"2.3rem"} />
+			{Array.from({ length: 7 }, (_, index) => (
+				<Skeleton key={index} height={"2.9rem"} width={"8rem"} />
+			))}
+		</Stack>
+	</Stack>
+);
 
 export default SearchProfileComponent;

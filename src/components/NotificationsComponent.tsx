@@ -2,50 +2,48 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import DoneIcon from "@mui/icons-material/Done";
 import { Avatar, IconButton, Skeleton, Stack, Typography } from "@mui/material";
 import moment from "moment";
-import toast from "react-hot-toast";
 import {
 	useAcceptRequestMutation,
 	useDeleteNotificationMutation,
-	useGetNotificationsQuery,
+	useGetNotificationsInfiniteQuery,
 	useMarkAsReadMutation,
 } from "../redux/api/api";
-import { useState } from "react";
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { ErrorResponse } from "../types/apiTypes";
+import { forwardRef, useState } from "react";
+import { useErrorToast, useLoadMore } from "../hooks/hooks";
+import { transformImage } from "../lib/features";
+import { withToast } from "../lib/request";
+import { EmptyState, ErrorState } from "./StateMessage";
 import BeenhereIcon from "@mui/icons-material/Beenhere";
 
 const NotificationsComponent = () => {
-	const { data, isLoading, isError } = useGetNotificationsQuery();
+	const {
+		data,
+		isLoading,
+		isError,
+		isFetching,
+		hasNextPage,
+		fetchNextPage,
+		refetch,
+	} = useGetNotificationsInfiniteQuery(undefined, {
+		refetchOnMountOrArgChange: true,
+	});
+	const notifications = data?.pages.flatMap((page) => page.requests);
+	const lastRef = useLoadMore(hasNextPage, isFetching, fetchNextPage);
 
 	const [markRead] = useMarkAsReadMutation();
 
 	const [loading, setIsLoading] = useState(false);
 
+	useErrorToast(isError, "Something went wrong");
+
 	const submitHandler = async () => {
+		if (loading) return;
 		setIsLoading(true);
-		const id = toast.loading("Marking...");
-
-		try {
-			const res = await markRead();
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		}
+		await withToast("Marking...", markRead());
 		setIsLoading(false);
 	};
 
-	if (isError) {
-		return toast.error("Something went wrong");
-	}
+	if (isError && !notifications) return <ErrorState onAction={refetch} />;
 	return (
 		<Stack
 			height={"100%"}
@@ -76,7 +74,7 @@ const NotificationsComponent = () => {
 						padding={"1rem"}
 						alignItems={"center"}
 					>
-						<Typography fontSize={"1.2rem"}>Notifications</Typography>
+						<Typography component="h1" fontSize={"1.2rem"}>Notifications</Typography>
 						<IconButton
 							sx={{ gap: "0.2rem" }}
 							disabled={loading}
@@ -86,10 +84,14 @@ const NotificationsComponent = () => {
 							<Typography>Mark All Read</Typography>
 						</IconButton>
 					</Stack>
-					{data?.requests.map((notification, index) => {
+					{notifications?.length === 0 && (
+						<EmptyState message="No Notifications" />
+					)}
+					{notifications?.map((notification, index) => {
 						return (
 							<NotificationsCard
-								key={index}
+								key={notification._id}
+								ref={index === notifications.length - 1 ? lastRef : null}
 								requestType={notification.requestType}
 								requestId={notification._id}
 								read={notification.read}
@@ -121,21 +123,23 @@ const NotificationsComponent = () => {
 	);
 };
 
-const NotificationsCard = ({
-	content,
-	avatar,
-	createdAt,
-	requestType,
-	requestId,
-	read,
-}: {
+type NotificationsCardProps = {
 	content: string;
 	avatar: string;
 	createdAt: string;
 	requestType: string;
 	requestId: string;
 	read: boolean;
-}) => {
+};
+
+const NotificationsCard = forwardRef<HTMLDivElement, NotificationsCardProps>(({
+	content,
+	avatar,
+	createdAt,
+	requestType,
+	requestId,
+	read,
+}, ref) => {
 	const timeAgo = moment(createdAt).fromNow();
 	const [friend, setFriendLoading] = useState(false);
 
@@ -149,57 +153,24 @@ const NotificationsCard = ({
 		requestId: string;
 		accept: boolean;
 	}) => {
+		if (friend) return;
 		setFriendLoading(true);
-		const id = toast.loading("Accepting...");
-
-		try {
-			const res = await acceptFriendRequest({
-				requestId,
-				accept,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		} finally {
-			setFriendLoading(false);
-		}
+		await withToast(
+			accept ? "Accepting..." : "Rejecting...",
+			acceptFriendRequest({ requestId, accept })
+		);
+		setFriendLoading(false);
 	};
 
 	const deleteHandler = async ({ requestId }: { requestId: string }) => {
+		if (friend) return;
 		setFriendLoading(true);
-		const id = toast.loading("Accepting...");
-
-		try {
-			const res = await deleteNotification({
-				id: requestId,
-			});
-
-			if ("data" in res) {
-				toast.success(res.data!.message, { id });
-			} else {
-				const error = res.error as FetchBaseQueryError;
-				const message = error.data as ErrorResponse;
-				toast.error(message.message || "Something Went Wrong", { id });
-			}
-		} catch (error) {
-			toast.error("Something went wrong!", {
-				id,
-			});
-		} finally {
-			setFriendLoading(false);
-		}
+		await withToast("Deleting...", deleteNotification({ id: requestId }));
+		setFriendLoading(false);
 	};
 	return (
 		<Stack
+			ref={ref}
 			direction={"row"}
 			gap={"1rem"}
 			alignItems={"center"}
@@ -208,7 +179,7 @@ const NotificationsCard = ({
 			padding={"1rem"}
 			borderBottom={"0.5px solid black"}
 		>
-			<Avatar src={avatar} />
+			<Avatar src={transformImage(avatar, 50)} alt="" />
 			<Stack flexGrow={1}>
 				<Typography>
 					<b>{content}</b>
@@ -218,30 +189,16 @@ const NotificationsCard = ({
 			<Stack direction={{ xs: "column", sm: "row" }}>
 				{requestType === "friend" && (
 					<IconButton
+						aria-label={`Reject: ${content}`}
 						onClick={() => addFriend({ requestId, accept: false })}
 						disabled={friend}
 					>
 						<DeleteIcon sx={{ color: "tomato" }} />
 					</IconButton>
 				)}
-				{requestType === "upvote" && (
+				{requestType !== "friend" && (
 					<IconButton
-						onClick={() => deleteHandler({ requestId })}
-						disabled={friend}
-					>
-						<DeleteIcon sx={{ color: "tomato" }} />
-					</IconButton>
-				)}
-				{requestType === "accept" && (
-					<IconButton
-						onClick={() => deleteHandler({ requestId })}
-						disabled={friend}
-					>
-						<DeleteIcon sx={{ color: "tomato" }} />
-					</IconButton>
-				)}
-				{requestType === "reject" && (
-					<IconButton
+						aria-label={`Delete notification: ${content}`}
 						onClick={() => deleteHandler({ requestId })}
 						disabled={friend}
 					>
@@ -250,6 +207,7 @@ const NotificationsCard = ({
 				)}
 				{requestType === "friend" && (
 					<IconButton
+						aria-label={`Accept: ${content}`}
 						onClick={() => addFriend({ requestId, accept: true })}
 						disabled={friend}
 					>
@@ -259,6 +217,6 @@ const NotificationsCard = ({
 			</Stack>
 		</Stack>
 	);
-};
+});
 
 export default NotificationsComponent;

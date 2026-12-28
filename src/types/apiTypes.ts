@@ -29,6 +29,7 @@ export type verifyUserInput = {
 
 export type popularTravellersResponse = {
 	success: boolean;
+	hasMore: boolean;
 	users: UserType[];
 };
 
@@ -40,6 +41,7 @@ export type updateTravellerStatusInput = {
 
 export type getFriendRequestsResponse = {
 	success: boolean;
+	hasMore: boolean;
 	requests: FriendRequestType[];
 };
 
@@ -70,6 +72,7 @@ export type hasUpvotedProfileResponse = {
 
 export type myChatsResponse = {
 	success: boolean;
+	hasMore: boolean;
 	chats: ChatType[];
 };
 

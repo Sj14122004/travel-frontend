@@ -1,0 +1,14 @@
+{
+	"/": {
+		"title": "Find Travel Partners and Connect with Fellow Travelers | Travel Link",
+		"description": "Travel Link is your go-to platform for connecting with like-minded travelers. Discover travel partners, plan trips together, and embark on unforgettable journeys. Whether you're a solo adventurer or looking for a group, Travel Link helps you find the perfect companions for your travels."
+	},
+	"/login": {
+		"title": "Login to Connect with Travel Partners | Travel Link",
+		"description": "Login to Travel Link and start connecting with fellow travelers. Access your profile, find travel partners, and join a community of like-minded adventurers. Plan trips, share experiences, and make your travel dreams a reality with Travel Link."
+	},
+	"/how-it-works": {
+		"title": "User Guide - How to Use Travel Link | Travel Link",
+		"description": "Get started with Travel Link using our comprehensive user guide. Learn how to connect with travel partners, explore destinations, manage your profile, and make the most of our features. Follow our step-by-step instructions and tips to enhance your travel experience with Travel Link."
+	}
+}

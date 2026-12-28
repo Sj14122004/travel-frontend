@@ -5,7 +5,10 @@ import { HelmetProvider } from "react-helmet-async";
 import { CssBaseline } from "@mui/material";
 import "./index.css";
 import { Provider } from "react-redux";
+import { startErrorTracking } from "./lib/errorTracking.ts";
 import { store } from "./redux/store.ts";
+
+startErrorTracking();
 
 const helmet = {};
 
